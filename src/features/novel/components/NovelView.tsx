@@ -1,5 +1,13 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, Languages, RefreshCw, Sparkles } from 'lucide-react';
+import {
+  ArrowLeft,
+  BookDown,
+  BookOpen,
+  GitMerge,
+  Languages,
+  RefreshCw,
+  Sparkles,
+} from 'lucide-react';
 import { api } from '@/api';
 import { GlossaryDrawer } from '@/features/glossary/components/GlossaryDrawer';
 import { AiSettingsModal } from '@/features/settings/components/AiSettingsModal';
@@ -8,6 +16,8 @@ import { ChapterListCard } from './ChapterListCard';
 import { MergedChapterListCard } from './MergedChapterListCard';
 import { NovelExportCard } from './NovelExportCard';
 import { NovelHeader } from './NovelHeader';
+
+type NovelTab = 'chapters' | 'merged' | 'export';
 
 interface NovelViewProps {
   novelId: string;
@@ -27,6 +37,7 @@ export function NovelView({
   const detail = useNovelDetail({ novelId, onNotify });
   const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
   const [hasCustomAiSettings, setHasCustomAiSettings] = useState(false);
+  const [activeTab, setActiveTab] = useState<NovelTab>('chapters');
 
   useEffect(() => {
     let cancelled = false;
@@ -41,10 +52,42 @@ export function NovelView({
     };
   }, [novelId]);
 
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(min-width: 960px)');
+    const handleChange = (e: MediaQueryListEvent | MediaQueryList) => {
+      if (e.matches) {
+        setActiveTab((prev) => (prev === 'export' ? 'chapters' : prev));
+      }
+    };
+    handleChange(mq);
+    mq.addEventListener('change', handleChange);
+    return () => mq.removeEventListener('change', handleChange);
+  }, []);
+
   if (detail.loading && !detail.novel) {
     return (
-      <div className="container muted" style={{ padding: 48, textAlign: 'center' }}>
-        Loading novel...
+      <div className="container stack" style={{ gap: 18 }}>
+        <div className="novel-action-bar">
+          <button type="button" className="btn btn-sm" onClick={onBack}>
+            <ArrowLeft size={14} /> Library
+          </button>
+        </div>
+        <div className="card novel-skeleton-header">
+          <div className="novel-skeleton-cover" />
+          <div className="stack" style={{ flex: 1, gap: 10 }}>
+            <div className="novel-skeleton-line" style={{ width: '58%', height: 24 }} />
+            <div className="novel-skeleton-line" style={{ width: '32%', height: 14 }} />
+            <div className="novel-skeleton-line" style={{ width: '92%', height: 14 }} />
+            <div className="novel-skeleton-line" style={{ width: '76%', height: 14 }} />
+          </div>
+        </div>
+        <div className="card stack" style={{ gap: 10 }}>
+          <div className="novel-skeleton-line" style={{ width: '30%', height: 18 }} />
+          <div className="novel-skeleton-line" style={{ width: '100%', height: 40 }} />
+          <div className="novel-skeleton-line" style={{ width: '100%', height: 40 }} />
+          <div className="novel-skeleton-line" style={{ width: '100%', height: 40 }} />
+        </div>
       </div>
     );
   }
@@ -52,24 +95,36 @@ export function NovelView({
   if (detail.error || !detail.novel) {
     return (
       <div className="container stack">
-        <button className="btn btn-sm" style={{ width: 'fit-content' }} onClick={onBack}>
+        <button
+          type="button"
+          className="btn btn-sm"
+          style={{ width: 'fit-content' }}
+          onClick={onBack}
+        >
           <ArrowLeft size={14} /> Back to Library
         </button>
-        <div style={{ color: 'var(--danger)' }}>{detail.error || 'Novel not found'}</div>
+        <div className="card" style={{ color: 'var(--danger)' }}>
+          {detail.error || 'Novel not found'}
+        </div>
       </div>
     );
   }
 
   const termCount = Object.keys(detail.glossary).length;
+  const availableArtifactCount = detail.artifacts.filter((a) => a.is_available).length;
+  const isExporting = Boolean(detail.exportJob && !detail.exportJob.is_done);
 
   return (
-    <div className="container stack" style={{ gap: 20 }}>
-      <div className="row-between">
-        <button className="btn btn-sm" onClick={onBack}>
-          <ArrowLeft size={14} /> Library
+    <div className="container stack novel-page" style={{ gap: 18 }}>
+      <div className="novel-action-bar">
+        <button type="button" className="btn btn-sm" onClick={onBack}>
+          <ArrowLeft size={14} />
+          <span>Library</span>
         </button>
-        <div className="row">
+
+        <div className="novel-action-group">
           <button
+            type="button"
             className="btn btn-sm"
             onClick={() => setAiSettingsOpen(true)}
             title="Configure AI Editor settings specifically for this novel"
@@ -78,85 +133,168 @@ export function NovelView({
               size={14}
               style={hasCustomAiSettings ? { color: 'var(--accent)' } : undefined}
             />
-            AI Settings{hasCustomAiSettings ? ' •' : ''}
+            <span>AI Settings</span>
+            {hasCustomAiSettings && (
+              <span className="novel-status-dot" aria-label="Custom override active" />
+            )}
           </button>
-          <button className="btn btn-sm" onClick={() => detail.setGlossaryOpen(true)}>
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => detail.setGlossaryOpen(true)}
+          >
             <Languages size={14} />
-            Glossary ({termCount})
+            <span>Glossary ({termCount})</span>
           </button>
-          <button className="btn btn-sm" onClick={() => void detail.loadAll(detail.offset)}>
-            <RefreshCw size={14} />
-            Refresh
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => void detail.loadAll(detail.offset)}
+            disabled={detail.loading}
+            title="Refresh novel details and chapters"
+          >
+            <RefreshCw size={14} className={detail.loading ? 'spin' : undefined} />
+            <span className="hide-mobile">Refresh</span>
           </button>
         </div>
       </div>
 
       <NovelHeader
         novel={detail.novel}
-        firstChapter={detail.chapters[0]}
+        firstChapter={detail.firstChapter}
+        firstMergedChapter={detail.firstMergedChapter}
         onOpenChapter={onOpenChapter}
-      />
-
-      <NovelExportCard
-        formats={detail.formats}
-        selectedFormat={detail.selectedFormat}
-        useParaphrased={detail.useParaphrased}
-        exportJob={detail.exportJob}
-        artifacts={detail.artifacts}
-        onFormatChange={detail.setSelectedFormat}
-        onUseParaphrasedChange={detail.setUseParaphrased}
-        onExport={() => void detail.handleExport()}
-      />
-
-      <MergedChapterListCard
-        mergedChapters={detail.mergedChapters}
-        mergedTotal={detail.mergedTotal}
-        mergedOffset={detail.mergedOffset}
-        rawChapterTotal={detail.chapterTotal}
-        mergeFrom={detail.mergeFrom}
-        mergeTo={detail.mergeTo}
-        preview={detail.mergePreview}
-        previewing={detail.previewingMerge}
-        applying={detail.applyingMerge}
-        clearing={detail.clearingMerge}
-        onMergeFromChange={detail.setMergeFrom}
-        onMergeToChange={detail.setMergeTo}
-        onPreview={() => void detail.handlePreviewMerge()}
-        onApply={() => void detail.handleApplyMerge()}
-        onDismissPreview={() => detail.setMergePreview(null)}
-        onClear={() => void detail.handleClearMerged()}
-        onPrevPage={() =>
-          detail.setMergedOffset((o) => Math.max(0, o - NOVEL_CHAPTER_PAGE_SIZE))
-        }
-        onNextPage={() =>
-          detail.setMergedOffset((o) => o + NOVEL_CHAPTER_PAGE_SIZE)
-        }
         onOpenMergedChapter={onOpenMergedChapter}
-        copyingChapterId={detail.copyingChapterId}
-        copiedChapterId={detail.copiedChapterId}
-        onCopyMergedChapter={(ch) => void detail.handleCopyMergedChapter(ch)}
       />
 
-      <ChapterListCard
-        chapters={detail.chapters}
-        chapterTotal={detail.chapterTotal}
-        offset={detail.offset}
-        fetchFrom={detail.fetchFrom}
-        fetchTo={detail.fetchTo}
-        fetchChaptersJob={detail.fetchChaptersJob}
-        startingBatchFetch={detail.startingBatchFetch}
-        onFetchFromChange={detail.setFetchFrom}
-        onFetchToChange={detail.setFetchTo}
-        onFetchRange={() => void detail.handleFetchRange()}
-        onPrevPage={() =>
-          detail.setOffset((o) => Math.max(0, o - NOVEL_CHAPTER_PAGE_SIZE))
-        }
-        onNextPage={() => detail.setOffset((o) => o + NOVEL_CHAPTER_PAGE_SIZE)}
-        onOpenChapter={onOpenChapter}
-        copyingChapterId={detail.copyingChapterId}
-        copiedChapterId={detail.copiedChapterId}
-        onCopyChapter={(ch) => void detail.handleCopyChapter(ch)}
-      />
+      <div className="novel-workspace">
+        <div className="novel-main-col">
+          <div className="novel-tabs" role="tablist" aria-label="Novel sections">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'chapters'}
+              className={`novel-tab${activeTab === 'chapters' ? ' is-active' : ''}`}
+              onClick={() => setActiveTab('chapters')}
+            >
+              <BookOpen size={14} />
+              <span>Chapters</span>
+              <span className="novel-tab-badge">
+                {detail.chapterTotal.toLocaleString()}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'merged'}
+              className={`novel-tab${activeTab === 'merged' ? ' is-active' : ''}`}
+              onClick={() => setActiveTab('merged')}
+            >
+              <GitMerge size={14} />
+              <span>Merged</span>
+              <span className="novel-tab-badge">
+                {detail.mergedTotal.toLocaleString()}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'export'}
+              className={`novel-tab novel-tab-mobile-only${
+                activeTab === 'export' ? ' is-active' : ''
+              }`}
+              onClick={() => setActiveTab('export')}
+            >
+              <BookDown size={14} />
+              <span>Export</span>
+              {(availableArtifactCount > 0 || isExporting) && (
+                <span className="novel-tab-badge">
+                  {isExporting ? '…' : availableArtifactCount}
+                </span>
+              )}
+            </button>
+          </div>
+
+          {activeTab === 'chapters' && (
+            <ChapterListCard
+              chapters={detail.chapters}
+              chapterTotal={detail.chapterTotal}
+              offset={detail.offset}
+              fetchFrom={detail.fetchFrom}
+              fetchTo={detail.fetchTo}
+              fetchChaptersJob={detail.fetchChaptersJob}
+              startingBatchFetch={detail.startingBatchFetch}
+              onFetchFromChange={detail.setFetchFrom}
+              onFetchToChange={detail.setFetchTo}
+              onFetchRange={() => void detail.handleFetchRange()}
+              onPrevPage={() =>
+                detail.setOffset((o) => Math.max(0, o - NOVEL_CHAPTER_PAGE_SIZE))
+              }
+              onNextPage={() =>
+                detail.setOffset((o) => o + NOVEL_CHAPTER_PAGE_SIZE)
+              }
+              onJumpToOffset={(nextOffset) => detail.setOffset(nextOffset)}
+              onOpenChapter={onOpenChapter}
+              copyingChapterId={detail.copyingChapterId}
+              copiedChapterId={detail.copiedChapterId}
+              onCopyChapter={(ch) => void detail.handleCopyChapter(ch)}
+            />
+          )}
+
+          {activeTab === 'merged' && (
+            <MergedChapterListCard
+              mergedChapters={detail.mergedChapters}
+              mergedTotal={detail.mergedTotal}
+              mergedOffset={detail.mergedOffset}
+              rawChapterTotal={detail.chapterTotal}
+              mergeFrom={detail.mergeFrom}
+              mergeTo={detail.mergeTo}
+              preview={detail.mergePreview}
+              previewing={detail.previewingMerge}
+              applying={detail.applyingMerge}
+              clearing={detail.clearingMerge}
+              onMergeFromChange={detail.setMergeFrom}
+              onMergeToChange={detail.setMergeTo}
+              onPreview={() => void detail.handlePreviewMerge()}
+              onApply={() => void detail.handleApplyMerge()}
+              onDismissPreview={() => detail.setMergePreview(null)}
+              onClear={() => void detail.handleClearMerged()}
+              onPrevPage={() =>
+                detail.setMergedOffset((o) =>
+                  Math.max(0, o - NOVEL_CHAPTER_PAGE_SIZE),
+                )
+              }
+              onNextPage={() =>
+                detail.setMergedOffset((o) => o + NOVEL_CHAPTER_PAGE_SIZE)
+              }
+              onJumpToOffset={(nextOffset) => detail.setMergedOffset(nextOffset)}
+              onOpenMergedChapter={onOpenMergedChapter}
+              copyingChapterId={detail.copyingChapterId}
+              copiedChapterId={detail.copiedChapterId}
+              onCopyMergedChapter={(ch) => void detail.handleCopyMergedChapter(ch)}
+            />
+          )}
+        </div>
+
+        <aside
+          className={`novel-sidebar-col${
+            activeTab === 'export' ? ' is-mobile-active' : ''
+          }`}
+        >
+          <NovelExportCard
+            formats={detail.formats}
+            selectedFormat={detail.selectedFormat}
+            useParaphrased={detail.useParaphrased}
+            exportJob={detail.exportJob}
+            artifacts={detail.artifacts}
+            onFormatChange={detail.setSelectedFormat}
+            onUseParaphrasedChange={detail.setUseParaphrased}
+            onExport={() => void detail.handleExport()}
+          />
+        </aside>
+      </div>
 
       {detail.glossaryOpen && (
         <GlossaryDrawer

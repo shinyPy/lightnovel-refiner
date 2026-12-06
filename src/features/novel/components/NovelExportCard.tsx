@@ -1,4 +1,4 @@
-import { Download, Loader2 } from 'lucide-react';
+import { BookDown, Download, Loader2 } from 'lucide-react';
 import { staticUrl } from '@/api';
 import type { Artifact, Job } from '@/types';
 
@@ -24,77 +24,115 @@ export function NovelExportCard({
   onExport,
 }: NovelExportCardProps) {
   const isExporting = Boolean(exportJob && !exportJob.is_done);
+  const availableArtifacts = artifacts.filter(
+    (art) => art.is_available && Boolean(staticUrl(art.output_file)),
+  );
+
+  const exportProgress =
+    isExporting && exportJob && exportJob.total > 0
+      ? Math.min(100, Math.round((exportJob.done / exportJob.total) * 100))
+      : null;
 
   return (
-    <div className="card stack">
-      <div className="row-between" style={{ flexWrap: 'wrap' }}>
-        <div>
-          <div style={{ fontWeight: 600, fontSize: 15 }}>Export E-Book</div>
-          <div className="muted">
-            Exports automatically resolve glossary spans using your saved terms.
-          </div>
-          <label
-            className="row"
-            style={{
-              marginTop: 8,
-              gap: 6,
-              fontSize: 13,
-              cursor: 'pointer',
-              width: 'fit-content',
-            }}
-          >
-            <input
-              type="checkbox"
-              checked={useParaphrased}
-              onChange={(e) => onUseParaphrasedChange(e.target.checked)}
-            />
-            <span>Use AI-paraphrased chapters when available</span>
-          </label>
+    <section className="card novel-export-card" aria-label="Export E-Book">
+      <div className="novel-section-head">
+        <div className="row" style={{ gap: 8 }}>
+          <BookDown size={16} />
+          <h2 className="novel-section-title">Export E-Book</h2>
         </div>
-
-        <div className="export-controls">
-          <select
-            className="input"
-            style={{ width: 'auto', minWidth: 110 }}
-            value={selectedFormat}
-            onChange={(e) => onFormatChange(e.target.value)}
-          >
-            {formats.map((fmt) => (
-              <option key={fmt} value={fmt}>
-                {fmt.toUpperCase()}
-              </option>
-            ))}
-          </select>
-          <button
-            className="btn btn-primary"
-            onClick={onExport}
-            disabled={isExporting}
-          >
-            {isExporting ? <Loader2 size={14} /> : <Download size={14} />}
-            {isExporting ? 'Exporting...' : 'Build Export'}
-          </button>
-        </div>
+        <p className="muted novel-section-desc">
+          Automatically applies your saved glossary terms to exported files.
+        </p>
       </div>
 
-      {artifacts.length > 0 && (
-        <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
-          {artifacts.map((art) => {
-            const dl = staticUrl(art.output_file);
-            if (!dl || !art.is_available) return null;
-            return (
-              <a
-                key={art.id}
-                href={dl}
-                download={art.file_name}
-                className="btn btn-sm"
-              >
-                <Download size={13} />
-                {art.format.toUpperCase()} ({art.file_name})
-              </a>
-            );
-          })}
+      <label className="export-checkbox-row">
+        <input
+          type="checkbox"
+          checked={useParaphrased}
+          onChange={(e) => onUseParaphrasedChange(e.target.checked)}
+        />
+        <span>Use AI-paraphrased chapters when available</span>
+      </label>
+
+      <div className="export-controls">
+        <select
+          className="input export-format-select"
+          aria-label="Export format"
+          value={selectedFormat}
+          onChange={(e) => onFormatChange(e.target.value)}
+          disabled={isExporting || formats.length === 0}
+        >
+          {formats.map((fmt) => (
+            <option key={fmt} value={fmt}>
+              {fmt.toUpperCase()}
+            </option>
+          ))}
+        </select>
+        <button
+          type="button"
+          className="btn btn-primary export-build-btn"
+          onClick={onExport}
+          disabled={isExporting || formats.length === 0}
+        >
+          {isExporting ? (
+            <Loader2 size={14} className="spin" />
+          ) : (
+            <Download size={14} />
+          )}
+          {isExporting ? 'Exporting...' : 'Build Export'}
+        </button>
+      </div>
+
+      {isExporting && (
+        <div className="novel-progress-box" role="status" aria-live="polite">
+          <div className="row-between" style={{ fontSize: 12 }}>
+            <span>Building {selectedFormat.toUpperCase()}...</span>
+            {exportJob && exportJob.total > 0 && (
+              <span className="muted">
+                {exportJob.done}/{exportJob.total}
+              </span>
+            )}
+          </div>
+          <div className="novel-progress-track">
+            <div
+              className={`novel-progress-fill${
+                exportProgress === null ? ' is-indeterminate' : ''
+              }`}
+              style={
+                exportProgress !== null ? { width: `${exportProgress}%` } : undefined
+              }
+            />
+          </div>
         </div>
       )}
-    </div>
+
+      {availableArtifacts.length > 0 && (
+        <div className="export-artifacts">
+          <div className="export-artifacts-label muted">
+            Ready to download ({availableArtifacts.length})
+          </div>
+          <div className="export-artifact-list">
+            {availableArtifacts.map((art) => {
+              const dl = staticUrl(art.output_file)!;
+              return (
+                <a
+                  key={art.id}
+                  href={dl}
+                  download={art.file_name}
+                  className="export-artifact-item"
+                  title={`Download ${art.file_name}`}
+                >
+                  <span className="pill export-artifact-badge">
+                    {art.format.toUpperCase()}
+                  </span>
+                  <span className="export-artifact-name">{art.file_name}</span>
+                  <Download size={14} className="export-artifact-icon" />
+                </a>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </section>
   );
 }

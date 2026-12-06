@@ -1,46 +1,104 @@
-import { Book, BookOpen } from 'lucide-react';
+import { useState } from 'react';
+import {
+  Book,
+  BookOpen,
+  ChevronDown,
+  ChevronUp,
+  GitMerge,
+  Globe,
+  Layers,
+} from 'lucide-react';
 import { staticUrl } from '@/api';
-import type { Chapter, Novel } from '@/types';
+import type { Chapter, MergedChapter, Novel } from '@/types';
 
 interface NovelHeaderProps {
   novel: Novel;
   firstChapter?: Chapter;
+  firstMergedChapter?: MergedChapter;
   onOpenChapter: (chapterId: string) => void;
+  onOpenMergedChapter?: (mergedId: string) => void;
 }
 
 export function NovelHeader({
   novel,
   firstChapter,
+  firstMergedChapter,
   onOpenChapter,
+  onOpenMergedChapter,
 }: NovelHeaderProps) {
+  const [synopsisExpanded, setSynopsisExpanded] = useState(false);
   const cover = novel.cover_available ? staticUrl(novel.cover_file) : null;
+  const synopsis = novel.synopsis?.trim() || '';
+  const isLongSynopsis =
+    synopsis.length > 200 || (synopsis.match(/\n/g)?.length ?? 0) >= 2;
 
   return (
-    <div className="card novel-header-card">
-      {cover ? (
-        <img src={cover} alt={novel.title} className="novel-header-cover" />
-      ) : (
-        <div className="novel-header-cover novel-header-cover-placeholder">
-          <Book size={36} className="muted" />
+    <section className="card novel-header-card" aria-label="Novel overview">
+      <div className="novel-header-cover-wrap">
+        {cover ? (
+          <img src={cover} alt={novel.title} className="novel-header-cover" />
+        ) : (
+          <div className="novel-header-cover novel-header-cover-placeholder">
+            <Book size={32} className="muted" />
+          </div>
+        )}
+      </div>
+
+      <div className="novel-header-meta">
+        <h1 className="novel-header-title">{novel.title}</h1>
+        {novel.authors && (
+          <div className="novel-header-author muted">{novel.authors}</div>
+        )}
+        <div className="novel-header-pills">
+          <span className="pill">
+            <Globe size={11} />
+            {novel.domain}
+          </span>
+          <span className="pill">
+            <Layers size={11} />
+            {novel.chapter_count.toLocaleString()} ch
+          </span>
+          {novel.language && (
+            <span className="pill">{novel.language.toUpperCase()}</span>
+          )}
+        </div>
+      </div>
+
+      {synopsis && (
+        <div className="novel-header-synopsis">
+          <p
+            className={`novel-synopsis-text muted${
+              !synopsisExpanded && isLongSynopsis ? ' is-clamped' : ''
+            }`}
+          >
+            {synopsis}
+          </p>
+          {isLongSynopsis && (
+            <button
+              type="button"
+              className="novel-synopsis-toggle"
+              onClick={() => setSynopsisExpanded((v) => !v)}
+              aria-expanded={synopsisExpanded}
+            >
+              {synopsisExpanded ? (
+                <>
+                  Show less <ChevronUp size={13} />
+                </>
+              ) : (
+                <>
+                  Show more <ChevronDown size={13} />
+                </>
+              )}
+            </button>
+          )}
         </div>
       )}
 
-      <div className="stack" style={{ flex: 1, minWidth: 0, gap: 10 }}>
-        <h1 style={{ margin: 0, fontSize: 22, lineHeight: 1.25 }}>{novel.title}</h1>
-        <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
-          {novel.authors && <span className="pill">{novel.authors}</span>}
-          <span className="pill">{novel.domain}</span>
-          <span className="pill">{novel.chapter_count} chapters</span>
-          {novel.language && <span className="pill">{novel.language.toUpperCase()}</span>}
-        </div>
-        {novel.synopsis && (
-          <p className="muted" style={{ margin: 0, lineHeight: 1.6, whiteSpace: 'pre-line' }}>
-            {novel.synopsis}
-          </p>
-        )}
-        <div className="row" style={{ marginTop: 4 }}>
+      {(firstChapter || firstMergedChapter) && (
+        <div className="novel-header-actions">
           {firstChapter && (
             <button
+              type="button"
               className="btn btn-primary"
               onClick={() => onOpenChapter(firstChapter.id)}
             >
@@ -48,8 +106,18 @@ export function NovelHeader({
               Read Chapter {firstChapter.serial}
             </button>
           )}
+          {firstMergedChapter && onOpenMergedChapter && (
+            <button
+              type="button"
+              className="btn"
+              onClick={() => onOpenMergedChapter(firstMergedChapter.id)}
+            >
+              <GitMerge size={15} />
+              Read Merged #{firstMergedChapter.serial}
+            </button>
+          )}
         </div>
-      </div>
-    </div>
+      )}
+    </section>
   );
 }

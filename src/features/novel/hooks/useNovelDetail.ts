@@ -25,6 +25,7 @@ interface UseNovelDetailOptions {
 export function useNovelDetail({ novelId, onNotify }: UseNovelDetailOptions) {
   const [novel, setNovel] = useState<Novel | null>(null);
   const [chapters, setChapters] = useState<Chapter[]>([]);
+  const [firstChapter, setFirstChapter] = useState<Chapter | null>(null);
   const [chapterTotal, setChapterTotal] = useState(0);
   const [offset, setOffset] = useState(0);
   const [artifacts, setArtifacts] = useState<Artifact[]>([]);
@@ -44,6 +45,8 @@ export function useNovelDetail({ novelId, onNotify }: UseNovelDetailOptions) {
 
   // Merged chapters (non-destructive virtual layer)
   const [mergedChapters, setMergedChapters] = useState<MergedChapter[]>([]);
+  const [firstMergedChapter, setFirstMergedChapter] =
+    useState<MergedChapter | null>(null);
   const [mergedTotal, setMergedTotal] = useState(0);
   const [mergedOffset, setMergedOffset] = useState(0);
   const [mergeFrom, setMergeFrom] = useState(1);
@@ -68,6 +71,9 @@ export function useNovelDetail({ novelId, onNotify }: UseNovelDetailOptions) {
         );
         setMergedChapters(res.items);
         setMergedTotal(res.total);
+        if (nextMergedOffset === 0) {
+          setFirstMergedChapter(res.items[0] ?? null);
+        }
       } catch {
         // Non-fatal if backend is older or merged table empty
       }
@@ -92,8 +98,14 @@ export function useNovelDetail({ novelId, onNotify }: UseNovelDetailOptions) {
         ]);
         setNovel(n);
         setChapters(ch.items);
+        if (nextOffset === 0) {
+          setFirstChapter(ch.items[0] ?? null);
+        }
         setChapterTotal(ch.total);
         setMergedChapters(merged.items);
+        if (mergedOffset === 0) {
+          setFirstMergedChapter(merged.items[0] ?? null);
+        }
         setMergedTotal(merged.total);
         setMergeTo((prev) => (ch.total > 0 && prev > ch.total ? ch.total : prev));
         setArtifacts(art);
@@ -249,6 +261,7 @@ export function useNovelDetail({ novelId, onNotify }: UseNovelDetailOptions) {
       setMergePreview(null);
       setMergedOffset(0);
       setMergedChapters([]);
+      setFirstMergedChapter(null);
       setMergedTotal(0);
       onNotify(`Cleared ${res.deleted} merged chapter${res.deleted === 1 ? '' : 's'}`);
     } catch (err) {
@@ -312,10 +325,12 @@ export function useNovelDetail({ novelId, onNotify }: UseNovelDetailOptions) {
   return {
     novel,
     chapters,
+    firstChapter: firstChapter ?? chapters[0],
     chapterTotal,
     offset,
     setOffset,
     mergedChapters,
+    firstMergedChapter: firstMergedChapter ?? mergedChapters[0],
     mergedTotal,
     mergedOffset,
     setMergedOffset,
