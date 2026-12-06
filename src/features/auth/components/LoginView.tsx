@@ -39,7 +39,7 @@ export function LoginView({ onLogin }: LoginViewProps) {
             <BookOpen size={18} />
           </div>
           <div>
-            <div style={{ fontWeight: 700, fontSize: 17 }}>LNCrawl Reader</div>
+            <div style={{ fontWeight: 700, fontSize: 17 }}>lightnovel refiner</div>
             <div className="muted">Connect to your local lncrawl server</div>
           </div>
         </div>

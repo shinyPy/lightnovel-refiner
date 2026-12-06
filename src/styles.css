@@ -47,6 +47,7 @@
 }
 
 [data-theme='dark'] {
+  color-scheme: dark;
   --bg: #111214;
   --surface: #191b1f;
   --surface-muted: #22252b;
@@ -91,7 +92,8 @@ a {
 
 button,
 input,
-select {
+select,
+textarea {
   font-family: inherit;
   color: inherit;
 }
@@ -320,6 +322,7 @@ select:focus-visible {
   border-radius: 9px;
   border: 1px solid var(--border);
   background: var(--surface);
+  color: var(--text);
   font-size: 14px;
   outline: none;
 }

@@ -1,7 +1,6 @@
 import { Suspense, useCallback, useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate, useOutletContext } from 'react-router-dom';
 import {
-  BookOpen,
   Coffee,
   Library,
   Loader2,
@@ -100,10 +99,7 @@ export function Layout() {
       <header className="topbar">
         <div className="topbar-left">
           <Link to={ROUTES.library()} className="brand">
-            <div className="brand-badge">
-              <BookOpen size={15} />
-            </div>
-            <span className="brand-title">LNCrawl Reader</span>
+            <span className="brand-title">lightnovel refiner</span>
           </Link>
 
           <nav className="topbar-nav hide-mobile" aria-label="Primary navigation">
