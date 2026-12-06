@@ -2,6 +2,7 @@ import { ArrowLeft, Languages, RefreshCw } from 'lucide-react';
 import { GlossaryDrawer } from '@/features/glossary/components/GlossaryDrawer';
 import { NOVEL_CHAPTER_PAGE_SIZE, useNovelDetail } from '../hooks/useNovelDetail';
 import { ChapterListCard } from './ChapterListCard';
+import { MergedChapterListCard } from './MergedChapterListCard';
 import { NovelExportCard } from './NovelExportCard';
 import { NovelHeader } from './NovelHeader';
 
@@ -9,6 +10,7 @@ interface NovelViewProps {
   novelId: string;
   onBack: () => void;
   onOpenChapter: (chapterId: string) => void;
+  onOpenMergedChapter: (mergedId: string) => void;
   onNotify: (msg: string) => void;
 }
 
@@ -16,6 +18,7 @@ export function NovelView({
   novelId,
   onBack,
   onOpenChapter,
+  onOpenMergedChapter,
   onNotify,
 }: NovelViewProps) {
   const detail = useNovelDetail({ novelId, onNotify });
@@ -76,6 +79,35 @@ export function NovelView({
         onExport={() => void detail.handleExport()}
       />
 
+      <MergedChapterListCard
+        mergedChapters={detail.mergedChapters}
+        mergedTotal={detail.mergedTotal}
+        mergedOffset={detail.mergedOffset}
+        rawChapterTotal={detail.chapterTotal}
+        mergeFrom={detail.mergeFrom}
+        mergeTo={detail.mergeTo}
+        preview={detail.mergePreview}
+        previewing={detail.previewingMerge}
+        applying={detail.applyingMerge}
+        clearing={detail.clearingMerge}
+        onMergeFromChange={detail.setMergeFrom}
+        onMergeToChange={detail.setMergeTo}
+        onPreview={() => void detail.handlePreviewMerge()}
+        onApply={() => void detail.handleApplyMerge()}
+        onDismissPreview={() => detail.setMergePreview(null)}
+        onClear={() => void detail.handleClearMerged()}
+        onPrevPage={() =>
+          detail.setMergedOffset((o) => Math.max(0, o - NOVEL_CHAPTER_PAGE_SIZE))
+        }
+        onNextPage={() =>
+          detail.setMergedOffset((o) => o + NOVEL_CHAPTER_PAGE_SIZE)
+        }
+        onOpenMergedChapter={onOpenMergedChapter}
+        copyingChapterId={detail.copyingChapterId}
+        copiedChapterId={detail.copiedChapterId}
+        onCopyMergedChapter={(ch) => void detail.handleCopyMergedChapter(ch)}
+      />
+
       <ChapterListCard
         chapters={detail.chapters}
         chapterTotal={detail.chapterTotal}
@@ -92,6 +124,9 @@ export function NovelView({
         }
         onNextPage={() => detail.setOffset((o) => o + NOVEL_CHAPTER_PAGE_SIZE)}
         onOpenChapter={onOpenChapter}
+        copyingChapterId={detail.copyingChapterId}
+        copiedChapterId={detail.copiedChapterId}
+        onCopyChapter={(ch) => void detail.handleCopyChapter(ch)}
       />
 
       {detail.glossaryOpen && (

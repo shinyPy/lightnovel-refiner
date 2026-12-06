@@ -1,8 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '@/api';
 import { useJobPoller } from '@/hooks/useJobPoller';
-import type { Artifact, Chapter, GlossaryMap, Job, Novel } from '@/types';
+import type {
+  Artifact,
+  Chapter,
+  GlossaryMap,
+  Job,
+  MergeChaptersPreviewResponse,
+  MergedChapter,
+  Novel,
+} from '@/types';
 import { clampChapterRange } from '@/utils/chapterRange';
+import { copyChapterAsRichText } from '@/utils/clipboard';
 import { getErrorMessage } from '@/utils/errors';
 import { resolveGlossaryForLanguage } from '@/utils/glossary';
 
@@ -33,23 +42,60 @@ export function useNovelDetail({ novelId, onNotify }: UseNovelDetailOptions) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  // Merged chapters (non-destructive virtual layer)
+  const [mergedChapters, setMergedChapters] = useState<MergedChapter[]>([]);
+  const [mergedTotal, setMergedTotal] = useState(0);
+  const [mergedOffset, setMergedOffset] = useState(0);
+  const [mergeFrom, setMergeFrom] = useState(1);
+  const [mergeTo, setMergeTo] = useState(20);
+  const [mergePreview, setMergePreview] =
+    useState<MergeChaptersPreviewResponse | null>(null);
+  const [previewingMerge, setPreviewingMerge] = useState(false);
+  const [applyingMerge, setApplyingMerge] = useState(false);
+  const [clearingMerge, setClearingMerge] = useState(false);
+  const [copyingChapterId, setCopyingChapterId] = useState<string | null>(null);
+  const [copiedChapterId, setCopiedChapterId] = useState<string | null>(null);
+
   const glossaryLang = novel?.language || 'en';
+
+  const loadMerged = useCallback(
+    async (nextMergedOffset = mergedOffset) => {
+      try {
+        const res = await api.getNovelMergedChapters(
+          novelId,
+          nextMergedOffset,
+          NOVEL_CHAPTER_PAGE_SIZE,
+        );
+        setMergedChapters(res.items);
+        setMergedTotal(res.total);
+      } catch {
+        // Non-fatal if backend is older or merged table empty
+      }
+    },
+    [novelId, mergedOffset],
+  );
 
   const loadAll = useCallback(
     async (nextOffset = offset) => {
       setLoading(true);
       setError(null);
       try {
-        const [n, ch, art, fmts, gl] = await Promise.all([
+        const [n, ch, art, fmts, gl, merged] = await Promise.all([
           api.getNovel(novelId),
           api.getNovelChapters(novelId, nextOffset, NOVEL_CHAPTER_PAGE_SIZE),
           api.getNovelArtifacts(novelId),
           api.getEnabledFormats(),
           api.getNovelGlossaries(novelId),
+          api
+            .getNovelMergedChapters(novelId, mergedOffset, NOVEL_CHAPTER_PAGE_SIZE)
+            .catch(() => ({ total: 0, offset: 0, limit: NOVEL_CHAPTER_PAGE_SIZE, items: [] })),
         ]);
         setNovel(n);
         setChapters(ch.items);
         setChapterTotal(ch.total);
+        setMergedChapters(merged.items);
+        setMergedTotal(merged.total);
+        setMergeTo((prev) => (ch.total > 0 && prev > ch.total ? ch.total : prev));
         setArtifacts(art);
         setFormats(fmts);
         setSelectedFormat((prev) =>
@@ -62,12 +108,16 @@ export function useNovelDetail({ novelId, onNotify }: UseNovelDetailOptions) {
         setLoading(false);
       }
     },
-    [novelId, offset],
+    [novelId, offset, mergedOffset],
   );
 
   useEffect(() => {
     void loadAll(offset);
   }, [loadAll, offset]);
+
+  useEffect(() => {
+    void loadMerged(mergedOffset);
+  }, [loadMerged, mergedOffset]);
 
   useJobPoller({
     job: exportJob,
@@ -149,12 +199,137 @@ export function useNovelDetail({ novelId, onNotify }: UseNovelDetailOptions) {
     }
   }
 
+  async function handlePreviewMerge() {
+    if (previewingMerge || applyingMerge) return;
+    const range = clampChapterRange(mergeFrom, mergeTo);
+    setPreviewingMerge(true);
+    try {
+      const res = await api.previewNovelMergedChapters(novelId, {
+        start_serial: range.from,
+        end_serial: range.to,
+      });
+      setMergePreview(res);
+      onNotify(
+        `Scanned ${res.scanned_sections} section${res.scanned_sections === 1 ? '' : 's'} → detected ${res.detected_chapters} chapter${res.detected_chapters === 1 ? '' : 's'}`,
+      );
+    } catch (err) {
+      onNotify(getErrorMessage(err, 'Failed to preview merge'));
+    } finally {
+      setPreviewingMerge(false);
+    }
+  }
+
+  async function handleApplyMerge() {
+    if (applyingMerge) return;
+    const range = clampChapterRange(mergeFrom, mergeTo);
+    setApplyingMerge(true);
+    try {
+      const created = await api.applyNovelMergedChapters(novelId, {
+        start_serial: range.from,
+        end_serial: range.to,
+      });
+      setMergePreview(null);
+      setMergedOffset(0);
+      await loadMerged(0);
+      onNotify(
+        `Saved ${created.length} merged chapter${created.length === 1 ? '' : 's'} (raw chapters untouched)`,
+      );
+    } catch (err) {
+      onNotify(getErrorMessage(err, 'Failed to apply merge'));
+    } finally {
+      setApplyingMerge(false);
+    }
+  }
+
+  async function handleClearMerged() {
+    if (clearingMerge) return;
+    setClearingMerge(true);
+    try {
+      const res = await api.clearNovelMergedChapters(novelId);
+      setMergePreview(null);
+      setMergedOffset(0);
+      setMergedChapters([]);
+      setMergedTotal(0);
+      onNotify(`Cleared ${res.deleted} merged chapter${res.deleted === 1 ? '' : 's'}`);
+    } catch (err) {
+      onNotify(getErrorMessage(err, 'Failed to clear merged chapters'));
+    } finally {
+      setClearingMerge(false);
+    }
+  }
+
+  function markCopied(id: string) {
+    setCopiedChapterId(id);
+    window.setTimeout(() => {
+      setCopiedChapterId((prev) => (prev === id ? null : prev));
+    }, 1800);
+  }
+
+  async function handleCopyChapter(ch: Chapter) {
+    if (copyingChapterId) return;
+    setCopyingChapterId(ch.id);
+    try {
+      const version = ch.has_paraphrased ? 'paraphrased' : 'original';
+      const res = await api.readChapter(ch.id, false, version);
+      if (!res.content) {
+        onNotify('Chapter is not downloaded yet — fetch it first');
+        return;
+      }
+      await copyChapterAsRichText(res.chapter.title, res.content);
+      markCopied(ch.id);
+      onNotify(
+        `Copied "${res.chapter.title}" (${res.is_paraphrased ? 'paraphrased, ' : ''}RTF/rich text)`,
+      );
+    } catch (err) {
+      onNotify(getErrorMessage(err, 'Failed to copy chapter'));
+    } finally {
+      setCopyingChapterId(null);
+    }
+  }
+
+  async function handleCopyMergedChapter(ch: MergedChapter) {
+    if (copyingChapterId) return;
+    setCopyingChapterId(ch.id);
+    try {
+      const version = ch.has_paraphrased ? 'paraphrased' : 'original';
+      const res = await api.readMergedChapter(ch.id, version);
+      if (!res.content) {
+        onNotify('Merged chapter content is unavailable');
+        return;
+      }
+      await copyChapterAsRichText(res.chapter.title, res.content);
+      markCopied(ch.id);
+      onNotify(
+        `Copied "${res.chapter.title}" (${res.is_paraphrased ? 'paraphrased, ' : ''}RTF/rich text)`,
+      );
+    } catch (err) {
+      onNotify(getErrorMessage(err, 'Failed to copy merged chapter'));
+    } finally {
+      setCopyingChapterId(null);
+    }
+  }
+
   return {
     novel,
     chapters,
     chapterTotal,
     offset,
     setOffset,
+    mergedChapters,
+    mergedTotal,
+    mergedOffset,
+    setMergedOffset,
+    mergeFrom,
+    setMergeFrom,
+    mergeTo,
+    setMergeTo,
+    mergePreview,
+    setMergePreview,
+    previewingMerge,
+    applyingMerge,
+    clearingMerge,
+    copyingChapterId,
+    copiedChapterId,
     artifacts,
     formats,
     selectedFormat,
@@ -179,5 +354,10 @@ export function useNovelDetail({ novelId, onNotify }: UseNovelDetailOptions) {
     handleFetchRange,
     handleExport,
     handleSaveGlossary,
+    handlePreviewMerge,
+    handleApplyMerge,
+    handleClearMerged,
+    handleCopyChapter,
+    handleCopyMergedChapter,
   };
 }

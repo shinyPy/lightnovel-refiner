@@ -1,4 +1,4 @@
-import { CheckCircle2, Download, Loader2, Sparkles } from 'lucide-react';
+import { Check, CheckCircle2, Copy, Download, Loader2, Sparkles } from 'lucide-react';
 import { ChapterRangeInputs } from '@/components/ui/ChapterRangeInputs';
 import type { Chapter, Job } from '@/types';
 import { NOVEL_CHAPTER_PAGE_SIZE } from '../hooks/useNovelDetail';
@@ -17,6 +17,9 @@ interface ChapterListCardProps {
   onPrevPage: () => void;
   onNextPage: () => void;
   onOpenChapter: (chapterId: string) => void;
+  copyingChapterId: string | null;
+  copiedChapterId: string | null;
+  onCopyChapter: (chapter: Chapter) => void;
 }
 
 export function ChapterListCard({
@@ -33,6 +36,9 @@ export function ChapterListCard({
   onPrevPage,
   onNextPage,
   onOpenChapter,
+  copyingChapterId,
+  copiedChapterId,
+  onCopyChapter,
 }: ChapterListCardProps) {
   const isFetching = Boolean(
     startingBatchFetch || (fetchChaptersJob && !fetchChaptersJob.is_done),
@@ -128,6 +134,29 @@ export function ChapterListCard({
               ) : (
                 <span className="pill">Auto-fetch on read</span>
               )}
+              <button
+                className="btn btn-sm"
+                style={{ padding: '4px 8px' }}
+                disabled={!ch.is_available || copyingChapterId !== null}
+                title={
+                  ch.is_available
+                    ? 'Copy chapter as formatted RTF / rich text'
+                    : 'Download chapter first to copy'
+                }
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onCopyChapter(ch);
+                }}
+              >
+                {copyingChapterId === ch.id ? (
+                  <Loader2 size={12} className="spin" />
+                ) : copiedChapterId === ch.id ? (
+                  <Check size={12} style={{ color: 'var(--success)' }} />
+                ) : (
+                  <Copy size={12} />
+                )}
+                {copiedChapterId === ch.id ? 'Copied' : 'Copy'}
+              </button>
             </div>
           </div>
         ))}

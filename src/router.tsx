@@ -6,6 +6,7 @@ import { ROUTE_PATTERNS } from '@/routes';
 const LibraryPage = lazy(() => import('@/pages/LibraryPage'));
 const NovelPage = lazy(() => import('@/pages/NovelPage'));
 const ReaderPage = lazy(() => import('@/pages/ReaderPage'));
+const MergedReaderPage = lazy(() => import('@/pages/MergedReaderPage'));
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'));
 
 export const router = createBrowserRouter([
@@ -24,6 +25,10 @@ export const router = createBrowserRouter([
       {
         path: 'chapters/:chapterId',
         element: <ReaderPage />,
+      },
+      {
+        path: 'merged-chapters/:mergedId',
+        element: <MergedReaderPage />,
       },
       {
         path: '*',

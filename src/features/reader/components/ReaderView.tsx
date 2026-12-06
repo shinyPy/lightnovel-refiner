@@ -21,6 +21,7 @@ import { TermPopover } from './TermPopover';
 
 interface ReaderViewProps {
   chapterId: string;
+  isMerged?: boolean;
   theme: ReaderTheme;
   onChangeTheme: (theme: ReaderTheme) => void;
   onBackToNovel: (novelId: string) => void;
@@ -31,6 +32,7 @@ interface ReaderViewProps {
 
 export function ReaderView({
   chapterId,
+  isMerged = false,
   theme,
   onChangeTheme,
   onBackToNovel,
@@ -58,6 +60,7 @@ export function ReaderView({
 
   const reader = useReaderChapter({
     chapterId,
+    isMerged,
     onChapterReset: handleChapterReset,
     onOpenAiSettings,
     onNotify,
@@ -65,6 +68,7 @@ export function ReaderView({
 
   const term = useTermPopover({
     chapterId,
+    isMerged,
     data: reader.data,
     glossary: reader.glossary,
     glossaryLang: reader.glossaryLang,

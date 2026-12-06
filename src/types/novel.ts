@@ -45,3 +45,65 @@ export interface ReadChapterResponse {
 }
 
 export type ChapterVersion = 'original' | 'paraphrased';
+
+export interface MergedChapterSourceSpan {
+  serial: number;
+  start_para: number;
+  end_para: number;
+}
+
+export interface MergedChapter {
+  id: string;
+  novel_id: string;
+  serial: number;
+  title: string;
+  source_start_serial: number;
+  source_end_serial: number;
+  source_spans: MergedChapterSourceSpan[];
+  stitched_seams: number;
+  word_count: number;
+  content_hash: string;
+  warnings: string[];
+  is_available?: boolean;
+  has_paraphrased?: boolean;
+}
+
+export interface MergeChaptersRequest {
+  start_serial?: number | null;
+  end_serial?: number | null;
+}
+
+export interface MergedChapterPreviewItem {
+  serial: number;
+  title: string;
+  detected_number?: number | null;
+  source_start_serial: number;
+  source_end_serial: number;
+  source_spans: MergedChapterSourceSpan[];
+  stitched_seams: number;
+  word_count: number;
+  warnings: string[];
+  snippet: string;
+  has_paraphrased?: boolean;
+}
+
+export interface MergeChaptersPreviewResponse {
+  scanned_sections: number;
+  skipped_sections: number;
+  detected_chapters: number;
+  total_stitched_seams: number;
+  total_warnings: number;
+  items: MergedChapterPreviewItem[];
+}
+
+export interface ReadMergedChapterResponse {
+  novel: Novel;
+  chapter: MergedChapter;
+  content?: string | null;
+  next_id?: string | null;
+  previous_id?: string | null;
+  word_count: number;
+  has_paraphrased?: boolean;
+  is_paraphrased?: boolean;
+  paraphrase_job?: Job | null;
+}

@@ -6,12 +6,39 @@ import type {
   GlossaryMap,
   Job,
   ReadChapterResponse,
+  ReadMergedChapterResponse,
 } from '@/types';
 import { getErrorMessage } from '@/utils/errors';
 import { resolveGlossaryForLanguage } from '@/utils/glossary';
 
+export function adaptMergedReadResponse(
+  res: ReadMergedChapterResponse,
+): ReadChapterResponse {
+  return {
+    novel: res.novel,
+    chapter: {
+      id: res.chapter.id,
+      novel_id: res.chapter.novel_id,
+      serial: res.chapter.serial,
+      title: res.chapter.title,
+      url: '',
+      is_done: true,
+      is_available: res.chapter.is_available,
+      has_paraphrased: res.chapter.has_paraphrased,
+    },
+    content: res.content,
+    next_id: res.next_id,
+    previous_id: res.previous_id,
+    word_count: res.word_count,
+    has_paraphrased: res.has_paraphrased,
+    is_paraphrased: res.is_paraphrased,
+    paraphrase_job: res.paraphrase_job,
+  };
+}
+
 interface UseReaderChapterOptions {
   chapterId: string;
+  isMerged?: boolean;
   onChapterReset: () => void;
   onOpenAiSettings: () => void;
   onNotify: (msg: string) => void;
@@ -19,6 +46,7 @@ interface UseReaderChapterOptions {
 
 export function useReaderChapter({
   chapterId,
+  isMerged = false,
   onChapterReset,
   onOpenAiSettings,
   onNotify,
@@ -51,6 +79,17 @@ export function useReaderChapter({
     startingRefetch || (refetchJob && !refetchJob.is_done),
   );
 
+  const fetchRead = useCallback(
+    async (autoFetch: boolean, version?: ChapterVersion): Promise<ReadChapterResponse> => {
+      if (isMerged) {
+        const res = await api.readMergedChapter(chapterId, version);
+        return adaptMergedReadResponse(res);
+      }
+      return api.readChapter(chapterId, autoFetch, version);
+    },
+    [chapterId, isMerged],
+  );
+
   const loadChapter = useCallback(
     async (versionOverride?: ChapterVersion) => {
       const requestedVersion = versionOverride ?? preferredVersionRef.current;
@@ -58,7 +97,7 @@ export function useReaderChapter({
       setError(null);
       onChapterResetRef.current();
       try {
-        const res = await api.readChapter(chapterId, true, requestedVersion);
+        const res = await fetchRead(true, requestedVersion);
         setData(res);
         setParaphraseJob(res.paraphrase_job ?? null);
         if (res.novel.id) {
@@ -71,7 +110,7 @@ export function useReaderChapter({
         setLoading(false);
       }
     },
-    [chapterId],
+    [fetchRead],
   );
 
   useEffect(() => {
@@ -112,7 +151,7 @@ export function useReaderChapter({
         return;
       }
       setPreferredVersion('paraphrased');
-      const refreshed = await api.readChapter(chapterId, false, 'paraphrased');
+      const refreshed = await fetchRead(false, 'paraphrased');
       setData(refreshed);
       setParaphraseJob(null);
       onNotify('Chapter paraphrased and glossary links preserved!');
@@ -138,7 +177,7 @@ export function useReaderChapter({
     setPreferredVersion(nextVersion);
     onChapterResetRef.current();
     try {
-      const refreshed = await api.readChapter(chapterId, false, nextVersion);
+      const refreshed = await fetchRead(false, nextVersion);
       setData(refreshed);
     } catch (err) {
       onNotify(getErrorMessage(err, 'Failed to switch version'));
@@ -146,7 +185,7 @@ export function useReaderChapter({
   }
 
   async function handleRefetch() {
-    if (isRefetching) return;
+    if (isMerged || isRefetching) return;
     setStartingRefetch(true);
     setError(null);
     try {
@@ -164,7 +203,9 @@ export function useReaderChapter({
     if (!data?.content || isParaphrasing) return;
     setStartingParaphrase(true);
     try {
-      const job = await api.paraphraseChapter(chapterId, force);
+      const job = isMerged
+        ? await api.paraphraseMergedChapter(chapterId, force)
+        : await api.paraphraseChapter(chapterId, force);
       setParaphraseJob(job);
       onNotify(
         force

@@ -17,6 +17,7 @@ export default function NovelPage() {
       novelId={novelId}
       onBack={() => navigate(ROUTES.library())}
       onOpenChapter={(chapterId) => navigate(ROUTES.chapter(chapterId))}
+      onOpenMergedChapter={(mergedId) => navigate(ROUTES.mergedChapter(mergedId))}
       onNotify={onNotify}
     />
   );

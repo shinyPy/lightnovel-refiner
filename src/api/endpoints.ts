@@ -6,11 +6,15 @@ import type {
   GlossaryTermOptionsResponse,
   Job,
   LoginResponse,
+  MergeChaptersPreviewResponse,
+  MergeChaptersRequest,
+  MergedChapter,
   Novel,
   Paginated,
   ParaphraseSettings,
   ParaphraseSettingsUpdate,
   ReadChapterResponse,
+  ReadMergedChapterResponse,
   SourceCookieStatus,
   User,
 } from '@/types';
@@ -54,6 +58,76 @@ export const api = {
     });
     return request<Paginated<Chapter>>(
       `/novel/${encodeURIComponent(novelId)}/chapters?${params.toString()}`,
+    );
+  },
+
+  // Merged Chapters (non-destructive virtual layer)
+  getNovelMergedChapters(
+    novelId: string,
+    offset = 0,
+    limit = 50,
+  ): Promise<Paginated<MergedChapter>> {
+    const params = new URLSearchParams({
+      offset: String(offset),
+      limit: String(limit),
+    });
+    return request<Paginated<MergedChapter>>(
+      `/novel/${encodeURIComponent(novelId)}/merged-chapters?${params.toString()}`,
+    );
+  },
+
+  previewNovelMergedChapters(
+    novelId: string,
+    body?: MergeChaptersRequest,
+  ): Promise<MergeChaptersPreviewResponse> {
+    return request<MergeChaptersPreviewResponse>(
+      `/novel/${encodeURIComponent(novelId)}/merged-chapters/preview`,
+      {
+        method: 'POST',
+        body: JSON.stringify(body ?? {}),
+      },
+    );
+  },
+
+  applyNovelMergedChapters(
+    novelId: string,
+    body?: MergeChaptersRequest,
+  ): Promise<MergedChapter[]> {
+    return request<MergedChapter[]>(
+      `/novel/${encodeURIComponent(novelId)}/merged-chapters/apply`,
+      {
+        method: 'POST',
+        body: JSON.stringify(body ?? {}),
+      },
+    );
+  },
+
+  clearNovelMergedChapters(novelId: string): Promise<{ deleted: number }> {
+    return request<{ deleted: number }>(
+      `/novel/${encodeURIComponent(novelId)}/merged-chapters`,
+      { method: 'DELETE' },
+    );
+  },
+
+  readMergedChapter(
+    mergedId: string,
+    version?: ChapterVersion,
+  ): Promise<ReadMergedChapterResponse> {
+    const params = new URLSearchParams();
+    if (version) {
+      params.set('version', version);
+    }
+    const qs = params.toString();
+    return request<ReadMergedChapterResponse>(
+      `/chapter/merged/${encodeURIComponent(mergedId)}/read${qs ? `?${qs}` : ''}`,
+    );
+  },
+
+  paraphraseMergedChapter(mergedId: string, force = false): Promise<Job> {
+    const params = new URLSearchParams({ force: String(force) });
+    return request<Job>(
+      `/chapter/merged/${encodeURIComponent(mergedId)}/paraphrase?${params.toString()}`,
+      { method: 'POST' },
     );
   },
 

@@ -9,9 +9,11 @@ import type {
 import { getErrorMessage } from '@/utils/errors';
 import type { ActiveTermPopover } from '../reader.types';
 import { getClampedPopoverPosition } from '../utils/popoverPosition';
+import { adaptMergedReadResponse } from './useReaderChapter';
 
 interface UseTermPopoverOptions {
   chapterId: string;
+  isMerged?: boolean;
   data: ReadChapterResponse | null;
   glossary: GlossaryMap;
   glossaryLang: string;
@@ -24,6 +26,7 @@ interface UseTermPopoverOptions {
 
 export function useTermPopover({
   chapterId,
+  isMerged = false,
   data,
   glossary,
   glossaryLang,
@@ -222,7 +225,11 @@ export function useTermPopover({
       onGlossaryChange(saved);
       setPopover(null);
       window.getSelection()?.removeAllRanges();
-      const refreshed = await api.readChapter(chapterId, false, activeVersion);
+      const refreshed = isMerged
+        ? adaptMergedReadResponse(
+            await api.readMergedChapter(chapterId, activeVersion),
+          )
+        : await api.readChapter(chapterId, false, activeVersion);
       onDataChange(refreshed);
       onNotify(`Replaced "${popover.rawTerm}" → "${nextValue}" across novel`);
     } catch (err) {
@@ -243,7 +250,11 @@ export function useTermPopover({
       );
       onGlossaryChange(saved);
       onCloseDrawer();
-      const refreshed = await api.readChapter(chapterId, false, activeVersion);
+      const refreshed = isMerged
+        ? adaptMergedReadResponse(
+            await api.readMergedChapter(chapterId, activeVersion),
+          )
+        : await api.readChapter(chapterId, false, activeVersion);
       onDataChange(refreshed);
       onNotify('Glossary saved and chapter refreshed');
     } catch (err) {
