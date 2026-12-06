@@ -39,7 +39,7 @@ export function App() {
           <div className="brand-badge">
             <BookOpen size={15} />
           </div>
-          <span>LNCrawl Reader</span>
+          <span>lightnovel refiner</span>
         </div>
 
         <div className="row" style={{ gap: 8 }}>

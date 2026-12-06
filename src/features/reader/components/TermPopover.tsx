@@ -34,6 +34,9 @@ export function TermPopover({
   const defaultVal = termOptions?.default_term || null;
   const showDefaultPill =
     Boolean(defaultVal) && !voted.some((opt) => opt.to === defaultVal);
+  const isTouchDevice =
+    typeof window !== 'undefined' &&
+    window.matchMedia('(pointer: coarse)').matches;
 
   return (
     <div
@@ -121,7 +124,7 @@ export function TermPopover({
                 ? `Replace "${popover.rawTerm}" with...`
                 : 'Enter custom translation...'
             }
-            autoFocus
+            autoFocus={!isTouchDevice}
           />
 
           <div className="row-between">

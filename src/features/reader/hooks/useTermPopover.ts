@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState, type MouseEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { api } from '@/api';
 import type {
   ChapterVersion,
@@ -43,28 +43,37 @@ export function useTermPopover({
 
   const optionsCacheRef = useRef<Record<string, GlossaryTermOptionsResponse>>({});
   const justSelectedRef = useRef(false);
+  const selectionTimerRef = useRef<number | null>(null);
   const proseRef = useRef<HTMLDivElement>(null);
 
   const closePopover = useCallback(() => {
     setPopover(null);
   }, []);
 
-  function handleProseClick(e: MouseEvent<HTMLDivElement>) {
+  /**
+   * Handles clicks inside the prose area.
+   * Returns `true` if the click was consumed by term interaction / popover dismissal / selection,
+   * or `false` if it was a plain content tap (so the caller can toggle the reader toolbar).
+   */
+  function handleProseClick(e: MouseEvent<HTMLDivElement>): boolean {
     // Ignore the trailing click event that fires right after a drag-selection mouseup
     if (justSelectedRef.current) {
       justSelectedRef.current = false;
-      return;
+      return true;
     }
     const sel = window.getSelection();
     if (sel && sel.toString().trim().length > 0) {
-      return;
+      return true;
     }
 
     const target = e.target as HTMLElement | null;
     const span = target?.closest('span[data-glossary-term]') as HTMLElement | null;
     if (!span) {
-      setPopover(null);
-      return;
+      if (popover) {
+        setPopover(null);
+        return true;
+      }
+      return false;
     }
     const rawTerm = span.getAttribute('data-glossary-term') || '';
     const currentValue = span.textContent || glossary[rawTerm] || '';
@@ -73,7 +82,7 @@ export function useTermPopover({
     setDraftTerm(glossary[rawTerm] || currentValue);
     setEditingCustomTerm(false);
 
-    if (!data?.novel.id || !rawTerm) return;
+    if (!data?.novel.id || !rawTerm) return true;
     const cacheKey = `${data.novel.id}:${glossaryLang}:${rawTerm}`;
     const cached = optionsCacheRef.current[cacheKey];
     if (cached) {
@@ -82,7 +91,7 @@ export function useTermPopover({
       if (cached.options.length === 0) {
         setEditingCustomTerm(true);
       }
-      return;
+      return true;
     }
 
     setTermOptions(null);
@@ -100,9 +109,15 @@ export function useTermPopover({
         setEditingCustomTerm(true);
       })
       .finally(() => setLoadingOptions(false));
+    return true;
   }
 
-  function handleProseSelection() {
+  const handleProseSelection = useCallback(() => {
+    if (selectionTimerRef.current !== null) {
+      window.clearTimeout(selectionTimerRef.current);
+      selectionTimerRef.current = null;
+    }
+
     const sel = window.getSelection();
     if (!sel || sel.isCollapsed || sel.rangeCount === 0) return;
     const selected = sel.toString().trim();
@@ -133,23 +148,64 @@ export function useTermPopover({
       return;
     }
 
-    const { x, y } = getClampedPopoverPosition(range.getBoundingClientRect(), 220);
+    let rect = range.getBoundingClientRect();
+    if (rect.width === 0 && rect.height === 0) {
+      const rects = range.getClientRects();
+      if (rects.length > 0) {
+        rect = rects[0];
+      }
+    }
+
+    const { x, y } = getClampedPopoverPosition(rect, 220);
     justSelectedRef.current = true;
-    setTimeout(() => {
+    window.setTimeout(() => {
       justSelectedRef.current = false;
-    }, 250);
+    }, 300);
     setTermOptions(null);
     setLoadingOptions(false);
-    setPopover({
-      rawTerm: selected,
-      currentValue: selected,
-      x,
-      y,
-      isNewCustom: true,
+    setPopover((prev) => {
+      if (prev && prev.isNewCustom && prev.rawTerm === selected) {
+        return { ...prev, x, y };
+      }
+      return {
+        rawTerm: selected,
+        currentValue: selected,
+        x,
+        y,
+        isNewCustom: true,
+      };
     });
-    setDraftTerm(glossary[selected] || '');
+    setDraftTerm((prevDraft) => (glossary[selected] ? glossary[selected] : prevDraft && popover?.rawTerm === selected ? prevDraft : ''));
     setEditingCustomTerm(true);
-  }
+  }, [glossary, popover?.rawTerm]);
+
+  // Listen to document selectionchange so mobile long-press & selection handle dragging work reliably
+  useEffect(() => {
+    function onSelectionChange() {
+      const activeEl = document.activeElement as HTMLElement | null;
+      if (activeEl?.closest('.term-popover')) return;
+
+      if (selectionTimerRef.current !== null) {
+        window.clearTimeout(selectionTimerRef.current);
+      }
+
+      const sel = window.getSelection();
+      if (!sel || sel.isCollapsed || sel.rangeCount === 0) return;
+
+      selectionTimerRef.current = window.setTimeout(() => {
+        selectionTimerRef.current = null;
+        handleProseSelection();
+      }, 280);
+    }
+
+    document.addEventListener('selectionchange', onSelectionChange);
+    return () => {
+      document.removeEventListener('selectionchange', onSelectionChange);
+      if (selectionTimerRef.current !== null) {
+        window.clearTimeout(selectionTimerRef.current);
+      }
+    };
+  }, [handleProseSelection]);
 
   async function saveSingleTerm(valueOverride?: string) {
     if (!popover || !data) return;

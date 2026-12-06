@@ -1,7 +1,18 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { GlossaryDrawer } from '@/features/glossary/components/GlossaryDrawer';
-import type { ReaderTheme } from '@/types';
-import { getStoredFontSize, setStoredFontSize } from '@/utils/storage';
+import type { ReaderFont, ReaderTheme } from '@/types';
+import {
+  DEFAULT_FONT_SIZE,
+  DEFAULT_LINE_HEIGHT,
+  getStoredFontFamily,
+  getStoredFontSize,
+  getStoredLineHeight,
+  getStoredShowHighlights,
+  setStoredFontFamily,
+  setStoredFontSize,
+  setStoredLineHeight,
+  setStoredShowHighlights,
+} from '@/utils/storage';
 import { useReaderChapter } from '../hooks/useReaderChapter';
 import { useTermPopover } from '../hooks/useTermPopover';
 import { ReaderContent } from './ReaderContent';
@@ -27,9 +38,17 @@ export function ReaderView({
   onOpenAiSettings,
   onNotify,
 }: ReaderViewProps) {
-  const [mobileToolsOpen, setMobileToolsOpen] = useState(false);
-  const [fontSize, setFontSize] = useState<number>(() => getStoredFontSize(19));
-  const [showHighlights, setShowHighlights] = useState(true);
+  const [toolbarOpen, setToolbarOpen] = useState(false);
+  const [fontFamily, setFontFamily] = useState<ReaderFont>(() =>
+    getStoredFontFamily(),
+  );
+  const [fontSize, setFontSize] = useState<number>(() => getStoredFontSize());
+  const [lineHeight, setLineHeight] = useState<number>(() =>
+    getStoredLineHeight(),
+  );
+  const [showHighlights, setShowHighlights] = useState<boolean>(() =>
+    getStoredShowHighlights(),
+  );
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const closePopoverRef = useRef<() => void>(() => {});
@@ -59,53 +78,135 @@ export function ReaderView({
   closePopoverRef.current = term.closePopover;
 
   useEffect(() => {
-    setMobileToolsOpen(false);
+    setToolbarOpen(false);
   }, [chapterId]);
+
+  useEffect(() => {
+    if (term.popover) {
+      setToolbarOpen(false);
+    }
+  }, [term.popover]);
+
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        if (term.popover) {
+          term.closePopover();
+        } else if (toolbarOpen) {
+          setToolbarOpen(false);
+        }
+      }
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [term.popover, term.closePopover, toolbarOpen]);
+
+  function handleChangeFontFamily(next: ReaderFont) {
+    setFontFamily(next);
+    setStoredFontFamily(next);
+  }
 
   function updateFontSize(delta: number) {
     setFontSize((prev) => {
-      const next = Math.min(28, Math.max(14, prev + delta));
+      const next = Math.min(32, Math.max(12, prev + delta));
       setStoredFontSize(next);
       return next;
     });
   }
 
+  function resetFontSize() {
+    setFontSize(DEFAULT_FONT_SIZE);
+    setStoredFontSize(DEFAULT_FONT_SIZE);
+  }
+
+  function updateLineHeight(delta: number) {
+    setLineHeight((prev) => {
+      const next = Math.min(
+        2.5,
+        Math.max(1.2, Math.round((prev + delta) * 10) / 10),
+      );
+      setStoredLineHeight(next);
+      return next;
+    });
+  }
+
+  function resetLineHeight() {
+    setLineHeight(DEFAULT_LINE_HEIGHT);
+    setStoredLineHeight(DEFAULT_LINE_HEIGHT);
+  }
+
+  function handleToggleHighlights(enabled: boolean) {
+    setShowHighlights(enabled);
+    setStoredShowHighlights(enabled);
+  }
+
+  function handleContentClick(e: MouseEvent<HTMLElement>) {
+    const target = e.target as HTMLElement | null;
+    if (target?.closest('button, a, input, select, textarea')) {
+      return;
+    }
+
+    if (term.proseRef.current?.contains(target)) {
+      const handled = term.handleProseClick(e as MouseEvent<HTMLDivElement>);
+      if (handled) return;
+    } else if (term.popover) {
+      term.closePopover();
+      return;
+    } else {
+      const sel = window.getSelection();
+      if (sel && sel.toString().trim().length > 0) {
+        return;
+      }
+    }
+
+    setToolbarOpen((open) => !open);
+  }
+
   return (
     <div>
-      <ReaderToolbar
-        data={reader.data}
-        activeVersion={reader.activeVersion}
-        isParaphrasing={reader.isParaphrasing}
-        isRefetching={reader.isRefetching}
-        mobileToolsOpen={mobileToolsOpen}
-        showHighlights={showHighlights}
-        glossaryCount={Object.keys(reader.glossary).length}
-        fontSize={fontSize}
-        theme={theme}
-        onBackToNovel={onBackToNovel}
-        onSwitchVersion={(v) => void reader.handleSwitchVersion(v)}
-        onParaphrase={(force) => void reader.handleParaphrase(force)}
-        onToggleMobileTools={() => setMobileToolsOpen((open) => !open)}
-        onRefetch={() => void reader.handleRefetch()}
-        onOpenAiSettings={onOpenAiSettings}
-        onToggleHighlights={() => setShowHighlights((s) => !s)}
-        onOpenGlossary={() => setDrawerOpen(true)}
-        onUpdateFontSize={updateFontSize}
-        onChangeTheme={onChangeTheme}
-      />
-
       <ReaderContent
         data={reader.data}
         loading={reader.loading}
         error={reader.error}
         isRefetching={reader.isRefetching}
+        fontFamily={fontFamily}
         fontSize={fontSize}
+        lineHeight={lineHeight}
         showHighlights={showHighlights}
         proseRef={term.proseRef}
         onRefetch={() => void reader.handleRefetch()}
-        onProseClick={term.handleProseClick}
+        onContentClick={handleContentClick}
         onProseSelection={term.handleProseSelection}
         onNavigateChapter={onNavigateChapter}
+      />
+
+      <ReaderToolbar
+        open={toolbarOpen}
+        data={reader.data}
+        activeVersion={reader.activeVersion}
+        isParaphrasing={reader.isParaphrasing}
+        isRefetching={reader.isRefetching}
+        showHighlights={showHighlights}
+        glossaryCount={Object.keys(reader.glossary).length}
+        fontFamily={fontFamily}
+        fontSize={fontSize}
+        lineHeight={lineHeight}
+        theme={theme}
+        onBackToNovel={onBackToNovel}
+        onNavigateChapter={onNavigateChapter}
+        onSwitchVersion={(v) => void reader.handleSwitchVersion(v)}
+        onParaphrase={(force) => void reader.handleParaphrase(force)}
+        onRefetch={() => void reader.handleRefetch()}
+        onOpenAiSettings={onOpenAiSettings}
+        onToggleHighlights={handleToggleHighlights}
+        onOpenGlossary={() => setDrawerOpen(true)}
+        onChangeFontFamily={handleChangeFontFamily}
+        onUpdateFontSize={updateFontSize}
+        onResetFontSize={resetFontSize}
+        onUpdateLineHeight={updateLineHeight}
+        onResetLineHeight={resetLineHeight}
+        onChangeTheme={onChangeTheme}
+        onClose={() => setToolbarOpen(false)}
       />
 
       {term.popover && (

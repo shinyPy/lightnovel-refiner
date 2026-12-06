@@ -1,17 +1,27 @@
 import type { MouseEvent, RefObject } from 'react';
 import { ChevronLeft, ChevronRight, DownloadCloud, Loader2 } from 'lucide-react';
-import type { ReadChapterResponse } from '@/types';
+import type { ReadChapterResponse, ReaderFont } from '@/types';
+
+const FONT_STACKS: Record<ReaderFont, string> = {
+  nunito: "'Nunito', -apple-system, BlinkMacSystemFont, sans-serif",
+  roboto: "'Roboto', -apple-system, BlinkMacSystemFont, sans-serif",
+  lora: "'Lora', Georgia, serif",
+  lexend: "'Lexend', -apple-system, BlinkMacSystemFont, sans-serif",
+  dyslexic: "'OpenDyslexic', 'Comic Sans MS', sans-serif",
+};
 
 interface ReaderContentProps {
   data: ReadChapterResponse | null;
   loading: boolean;
   error: string | null;
   isRefetching: boolean;
+  fontFamily: ReaderFont;
   fontSize: number;
+  lineHeight: number;
   showHighlights: boolean;
   proseRef: RefObject<HTMLDivElement | null>;
   onRefetch: () => void;
-  onProseClick: (e: MouseEvent<HTMLDivElement>) => void;
+  onContentClick: (e: MouseEvent<HTMLElement>) => void;
   onProseSelection: () => void;
   onNavigateChapter: (chapterId: string) => void;
 }
@@ -21,16 +31,20 @@ export function ReaderContent({
   loading,
   error,
   isRefetching,
+  fontFamily,
   fontSize,
+  lineHeight,
   showHighlights,
   proseRef,
   onRefetch,
-  onProseClick,
+  onContentClick,
   onProseSelection,
   onNavigateChapter,
 }: ReaderContentProps) {
+  const fontStack = FONT_STACKS[fontFamily];
+
   return (
-    <article className="reader-layout">
+    <article className="reader-layout" onClick={onContentClick}>
       {loading && !data ? (
         <div className="muted" style={{ padding: 60, textAlign: 'center' }}>
           Loading chapter...
@@ -59,7 +73,9 @@ export function ReaderContent({
               {data.word_count ? ` · ${data.word_count.toLocaleString()} words` : ''}
               {data.is_paraphrased ? ' · AI Paraphrased' : ''}
             </div>
-            <h1 className="reader-title">{data.chapter.title}</h1>
+            <h1 className="reader-title" style={{ fontFamily: fontStack }}>
+              {data.chapter.title}
+            </h1>
           </header>
 
           {!data.content ? (
@@ -83,10 +99,12 @@ export function ReaderContent({
             <div
               ref={proseRef}
               className={`reader-prose ${showHighlights ? '' : 'hide-highlights'}`}
-              style={{ fontSize }}
-              onClick={onProseClick}
+              style={{
+                fontFamily: fontStack,
+                fontSize,
+                lineHeight,
+              }}
               onMouseUp={onProseSelection}
-              onTouchEnd={() => setTimeout(onProseSelection, 80)}
               dangerouslySetInnerHTML={{ __html: data.content }}
             />
           )}
