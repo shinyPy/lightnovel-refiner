@@ -1,6 +1,18 @@
 import type { MouseEvent, RefObject } from 'react';
-import { ChevronLeft, ChevronRight, DownloadCloud, Loader2 } from 'lucide-react';
-import type { ReadChapterResponse, ReaderFont } from '@/types';
+import {
+  BookOpen,
+  ChevronLeft,
+  ChevronRight,
+  DownloadCloud,
+  Loader2,
+  Sparkles,
+} from 'lucide-react';
+import type {
+  ChapterVersion,
+  ReadChapterResponse,
+  ReaderFont,
+  ReaderWidth,
+} from '@/types';
 
 const FONT_STACKS: Record<ReaderFont, string> = {
   nunito: "'Nunito', -apple-system, BlinkMacSystemFont, sans-serif",
@@ -15,15 +27,43 @@ interface ReaderContentProps {
   loading: boolean;
   error: string | null;
   isRefetching: boolean;
+  activeVersion: ChapterVersion;
   fontFamily: ReaderFont;
   fontSize: number;
   lineHeight: number;
+  readerWidth: ReaderWidth;
   showHighlights: boolean;
   proseRef: RefObject<HTMLDivElement | null>;
   onRefetch: () => void;
   onContentClick: (e: MouseEvent<HTMLElement>) => void;
   onProseSelection: () => void;
+  onBackToNovel: (novelId: string) => void;
+  onSwitchVersion: (version: ChapterVersion) => void;
   onNavigateChapter: (chapterId: string) => void;
+}
+
+function ReaderSkeleton() {
+  return (
+    <div className="reader-skeleton" aria-label="Loading chapter" aria-busy="true">
+      <div className="novel-skeleton-line" style={{ width: '36%', height: 14 }} />
+      <div
+        className="novel-skeleton-line"
+        style={{ width: '74%', height: 30, marginTop: 10, marginBottom: 28 }}
+      />
+      <div className="stack" style={{ gap: 14 }}>
+        <div className="novel-skeleton-line" style={{ width: '100%', height: 15 }} />
+        <div className="novel-skeleton-line" style={{ width: '96%', height: 15 }} />
+        <div className="novel-skeleton-line" style={{ width: '88%', height: 15 }} />
+        <div className="novel-skeleton-line" style={{ width: '62%', height: 15 }} />
+      </div>
+      <div className="stack" style={{ gap: 14, marginTop: 26 }}>
+        <div className="novel-skeleton-line" style={{ width: '98%', height: 15 }} />
+        <div className="novel-skeleton-line" style={{ width: '94%', height: 15 }} />
+        <div className="novel-skeleton-line" style={{ width: '91%', height: 15 }} />
+        <div className="novel-skeleton-line" style={{ width: '78%', height: 15 }} />
+      </div>
+    </div>
+  );
 }
 
 export function ReaderContent({
@@ -31,28 +71,37 @@ export function ReaderContent({
   loading,
   error,
   isRefetching,
+  activeVersion,
   fontFamily,
   fontSize,
   lineHeight,
+  readerWidth,
   showHighlights,
   proseRef,
   onRefetch,
   onContentClick,
   onProseSelection,
+  onBackToNovel,
+  onSwitchVersion,
   onNavigateChapter,
 }: ReaderContentProps) {
   const fontStack = FONT_STACKS[fontFamily];
+  const readingMinutes = data?.word_count
+    ? Math.max(1, Math.round(data.word_count / 230))
+    : null;
 
   return (
-    <article className="reader-layout" onClick={onContentClick}>
+    <article
+      className={`reader-layout reader-width-${readerWidth}`}
+      onClick={onContentClick}
+    >
       {loading && !data ? (
-        <div className="muted" style={{ padding: 60, textAlign: 'center' }}>
-          Loading chapter...
-        </div>
+        <ReaderSkeleton />
       ) : error ? (
         <div className="card stack" style={{ alignItems: 'flex-start' }}>
           <div style={{ color: 'var(--danger)' }}>{error}</div>
           <button
+            type="button"
             className="btn btn-primary btn-sm"
             onClick={onRefetch}
             disabled={isRefetching}
@@ -68,14 +117,45 @@ export function ReaderContent({
       ) : data ? (
         <>
           <header className="reader-header">
-            <div className="muted" style={{ marginBottom: 6 }}>
-              Chapter {data.chapter.serial}
-              {data.word_count ? ` · ${data.word_count.toLocaleString()} words` : ''}
-              {data.is_paraphrased ? ' · AI Paraphrased' : ''}
-            </div>
+            <button
+              type="button"
+              className="reader-breadcrumb"
+              onClick={() => onBackToNovel(data.novel.id)}
+            >
+              {data.novel.title}
+            </button>
+
             <h1 className="reader-title" style={{ fontFamily: fontStack }}>
               {data.chapter.title}
             </h1>
+
+            <div className="reader-meta-row">
+              <span className="muted">
+                Chapter {data.chapter.serial}
+                {data.word_count
+                  ? ` · ${data.word_count.toLocaleString()} words`
+                  : ''}
+                {readingMinutes ? ` · ~${readingMinutes} min read` : ''}
+              </span>
+
+              {data.has_paraphrased && (
+                <button
+                  type="button"
+                  className={`reader-meta-pill ${activeVersion === 'paraphrased' ? 'is-active' : ''}`}
+                  onClick={() =>
+                    onSwitchVersion(
+                      activeVersion === 'paraphrased' ? 'original' : 'paraphrased',
+                    )
+                  }
+                  title="Click to switch between AI Paraphrased and Original"
+                >
+                  <Sparkles size={11} />
+                  <span>
+                    {activeVersion === 'paraphrased' ? 'AI Paraphrased' : 'Original'}
+                  </span>
+                </button>
+              )}
+            </div>
           </header>
 
           {!data.content ? (
@@ -89,7 +169,7 @@ export function ReaderContent({
                 </span>
               </div>
               {!isRefetching && (
-                <button className="btn btn-sm" onClick={onRefetch}>
+                <button type="button" className="btn btn-sm" onClick={onRefetch}>
                   <DownloadCloud size={13} />
                   Force Refetch
                 </button>
@@ -109,22 +189,37 @@ export function ReaderContent({
             />
           )}
 
-          <nav className="reader-nav">
+          <nav className="reader-nav" aria-label="Chapter navigation">
             <button
-              className="btn"
+              type="button"
+              className="btn reader-nav-btn"
               disabled={!data.previous_id}
-              onClick={() => data.previous_id && onNavigateChapter(data.previous_id)}
+              onClick={() =>
+                data.previous_id && onNavigateChapter(data.previous_id)
+              }
             >
-              <ChevronLeft size={15} />
-              Previous
+              <ChevronLeft size={16} />
+              <span>Previous</span>
             </button>
+
             <button
-              className="btn btn-primary"
+              type="button"
+              className="btn reader-nav-novel-btn"
+              onClick={() => onBackToNovel(data.novel.id)}
+              title={`Back to ${data.novel.title}`}
+            >
+              <BookOpen size={15} />
+              <span className="hide-mobile">Chapters</span>
+            </button>
+
+            <button
+              type="button"
+              className="btn btn-primary reader-nav-btn"
               disabled={!data.next_id}
               onClick={() => data.next_id && onNavigateChapter(data.next_id)}
             >
-              Next
-              <ChevronRight size={15} />
+              <span>Next</span>
+              <ChevronRight size={16} />
             </button>
           </nav>
         </>

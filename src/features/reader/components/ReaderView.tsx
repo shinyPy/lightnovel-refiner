@@ -1,22 +1,26 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
+import { ArrowUp } from 'lucide-react';
 import { GlossaryDrawer } from '@/features/glossary/components/GlossaryDrawer';
 import { AiSettingsModal } from '@/features/settings/components/AiSettingsModal';
-import type { ReaderFont, ReaderTheme } from '@/types';
+import type { ReaderFont, ReaderTheme, ReaderWidth } from '@/types';
 import {
   DEFAULT_FONT_SIZE,
   DEFAULT_LINE_HEIGHT,
   getStoredFontFamily,
   getStoredFontSize,
   getStoredLineHeight,
+  getStoredReaderWidth,
   getStoredShowHighlights,
   setStoredFontFamily,
   setStoredFontSize,
   setStoredLineHeight,
+  setStoredReaderWidth,
   setStoredShowHighlights,
 } from '@/utils/storage';
 import { useReaderChapter } from '../hooks/useReaderChapter';
 import { useTermPopover } from '../hooks/useTermPopover';
 import { ReaderContent } from './ReaderContent';
+import { ReaderHeaderBar } from './ReaderHeaderBar';
 import { ReaderToolbar } from './ReaderToolbar';
 import { TermPopover } from './TermPopover';
 
@@ -42,12 +46,19 @@ export function ReaderView({
   onNotify,
 }: ReaderViewProps) {
   const [toolbarOpen, setToolbarOpen] = useState(false);
+  const [barVisible, setBarVisible] = useState(true);
+  const [progress, setProgress] = useState(0);
+  const [showScrollTop, setShowScrollTop] = useState(false);
+
   const [fontFamily, setFontFamily] = useState<ReaderFont>(() =>
     getStoredFontFamily(),
   );
   const [fontSize, setFontSize] = useState<number>(() => getStoredFontSize());
   const [lineHeight, setLineHeight] = useState<number>(() =>
     getStoredLineHeight(),
+  );
+  const [readerWidth, setReaderWidth] = useState<ReaderWidth>(() =>
+    getStoredReaderWidth(),
   );
   const [showHighlights, setShowHighlights] = useState<boolean>(() =>
     getStoredShowHighlights(),
@@ -60,6 +71,8 @@ export function ReaderView({
     closePopoverRef.current();
   }, []);
 
+  const readerNovelIdRef = useRef<string | null>(null);
+
   const handleOpenNovelAiSettings = useCallback(() => {
     setToolbarOpen(false);
     if (readerNovelIdRef.current) {
@@ -68,8 +81,6 @@ export function ReaderView({
       onOpenAiSettings();
     }
   }, [onOpenAiSettings]);
-
-  const readerNovelIdRef = useRef<string | null>(null);
 
   const reader = useReaderChapter({
     chapterId,
@@ -98,6 +109,9 @@ export function ReaderView({
 
   useEffect(() => {
     setToolbarOpen(false);
+    setBarVisible(true);
+    setProgress(0);
+    setShowScrollTop(false);
   }, [chapterId]);
 
   useEffect(() => {
@@ -106,6 +120,62 @@ export function ReaderView({
     }
   }, [term.popover]);
 
+  // Track scroll progress, auto-hide bar on mobile downward scroll, and scroll-to-top visibility
+  useEffect(() => {
+    let lastY = window.scrollY;
+    let rafId: number | null = null;
+
+    function updateOnScroll() {
+      rafId = null;
+      const y = window.scrollY;
+      const docHeight =
+        document.documentElement.scrollHeight - window.innerHeight;
+      const pct = docHeight > 0 ? Math.min(100, Math.max(0, (y / docHeight) * 100)) : 0;
+
+      setProgress(pct);
+      setShowScrollTop(y > 420);
+
+      const delta = y - lastY;
+      const isMobile = window.innerWidth < 768;
+
+      if (isMobile) {
+        if (y < 60 || pct > 96) {
+          setBarVisible(true);
+        } else if (delta > 14) {
+          setBarVisible(false);
+          setToolbarOpen(false);
+        } else if (delta < -14) {
+          setBarVisible(true);
+        }
+      } else {
+        setBarVisible(true);
+      }
+
+      lastY = y;
+    }
+
+    function onScroll() {
+      if (rafId === null) {
+        rafId = window.requestAnimationFrame(updateOnScroll);
+      }
+    }
+
+    updateOnScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+    };
+  }, [chapterId, reader.data?.content]);
+
+  const handleToggleHighlights = useCallback((enabled: boolean) => {
+    setShowHighlights(enabled);
+    setStoredShowHighlights(enabled);
+  }, []);
+
+  // Desktop keyboard shortcuts
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape') {
@@ -113,12 +183,65 @@ export function ReaderView({
           term.closePopover();
         } else if (toolbarOpen) {
           setToolbarOpen(false);
+        } else if (drawerOpen) {
+          setDrawerOpen(false);
+        } else if (novelAiSettingsOpen) {
+          setNovelAiSettingsOpen(false);
         }
+        return;
+      }
+
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (drawerOpen || novelAiSettingsOpen || term.popover) return;
+
+      const active = document.activeElement as HTMLElement | null;
+      if (
+        active &&
+        (active.tagName === 'INPUT' ||
+          active.tagName === 'TEXTAREA' ||
+          active.tagName === 'SELECT' ||
+          active.isContentEditable)
+      ) {
+        return;
+      }
+
+      if (e.key === 'ArrowLeft' && reader.data?.previous_id) {
+        e.preventDefault();
+        onNavigateChapter(reader.data.previous_id);
+      } else if (e.key === 'ArrowRight' && reader.data?.next_id) {
+        e.preventDefault();
+        onNavigateChapter(reader.data.next_id);
+      } else if (e.key === 's' || e.key === 'S' || e.key === 't' || e.key === 'T') {
+        e.preventDefault();
+        setToolbarOpen((open) => !open);
+      } else if ((e.key === 'g' || e.key === 'G') && reader.data) {
+        e.preventDefault();
+        setToolbarOpen(false);
+        setDrawerOpen((open) => !open);
+      } else if (e.key === 'h' || e.key === 'H') {
+        e.preventDefault();
+        handleToggleHighlights(!showHighlights);
+      } else if ((e.key === 'v' || e.key === 'V') && reader.data?.has_paraphrased) {
+        e.preventDefault();
+        void reader.handleSwitchVersion(
+          reader.activeVersion === 'paraphrased' ? 'original' : 'paraphrased',
+        );
       }
     }
+
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [term.popover, term.closePopover, toolbarOpen]);
+  }, [
+    drawerOpen,
+    handleToggleHighlights,
+    novelAiSettingsOpen,
+    onNavigateChapter,
+    reader,
+    showHighlights,
+    term.closePopover,
+    term.popover,
+    toolbarOpen,
+  ]);
 
   function handleChangeFontFamily(next: ReaderFont) {
     setFontFamily(next);
@@ -154,9 +277,9 @@ export function ReaderView({
     setStoredLineHeight(DEFAULT_LINE_HEIGHT);
   }
 
-  function handleToggleHighlights(enabled: boolean) {
-    setShowHighlights(enabled);
-    setStoredShowHighlights(enabled);
+  function handleChangeReaderWidth(next: ReaderWidth) {
+    setReaderWidth(next);
+    setStoredReaderWidth(next);
   }
 
   function handleContentClick(e: MouseEvent<HTMLElement>) {
@@ -178,38 +301,74 @@ export function ReaderView({
       }
     }
 
-    setToolbarOpen((open) => !open);
+    if (toolbarOpen) {
+      setToolbarOpen(false);
+      return;
+    }
+
+    // On mobile, tapping plain prose toggles the compact reader bar for distraction-free reading
+    if (window.innerWidth < 768) {
+      setBarVisible((visible) => !visible);
+    }
   }
 
+  const glossaryCount = Object.keys(reader.glossary).length;
+
   return (
-    <div>
+    <div className="reader-shell">
+      <ReaderHeaderBar
+        visible={barVisible}
+        progress={progress}
+        toolbarOpen={toolbarOpen}
+        data={reader.data}
+        activeVersion={reader.activeVersion}
+        isParaphrasing={reader.isParaphrasing}
+        isRefetching={reader.isRefetching}
+        glossaryCount={glossaryCount}
+        onBackToNovel={onBackToNovel}
+        onNavigateChapter={onNavigateChapter}
+        onSwitchVersion={(v) => void reader.handleSwitchVersion(v)}
+        onParaphrase={(force) => void reader.handleParaphrase(force)}
+        onOpenGlossary={() => {
+          setToolbarOpen(false);
+          setDrawerOpen(true);
+        }}
+        onToggleToolbar={() => setToolbarOpen((open) => !open)}
+      />
+
       <ReaderContent
         data={reader.data}
         loading={reader.loading}
         error={reader.error}
         isRefetching={reader.isRefetching}
+        activeVersion={reader.activeVersion}
         fontFamily={fontFamily}
         fontSize={fontSize}
         lineHeight={lineHeight}
+        readerWidth={readerWidth}
         showHighlights={showHighlights}
         proseRef={term.proseRef}
         onRefetch={() => void reader.handleRefetch()}
         onContentClick={handleContentClick}
         onProseSelection={term.handleProseSelection}
+        onBackToNovel={onBackToNovel}
+        onSwitchVersion={(v) => void reader.handleSwitchVersion(v)}
         onNavigateChapter={onNavigateChapter}
       />
 
       <ReaderToolbar
         open={toolbarOpen}
+        isMerged={isMerged}
         data={reader.data}
         activeVersion={reader.activeVersion}
         isParaphrasing={reader.isParaphrasing}
         isRefetching={reader.isRefetching}
         showHighlights={showHighlights}
-        glossaryCount={Object.keys(reader.glossary).length}
+        glossaryCount={glossaryCount}
         fontFamily={fontFamily}
         fontSize={fontSize}
         lineHeight={lineHeight}
+        readerWidth={readerWidth}
         theme={theme}
         onBackToNovel={onBackToNovel}
         onNavigateChapter={onNavigateChapter}
@@ -224,9 +383,22 @@ export function ReaderView({
         onResetFontSize={resetFontSize}
         onUpdateLineHeight={updateLineHeight}
         onResetLineHeight={resetLineHeight}
+        onChangeReaderWidth={handleChangeReaderWidth}
         onChangeTheme={onChangeTheme}
         onClose={() => setToolbarOpen(false)}
       />
+
+      {showScrollTop && !toolbarOpen && !term.popover && (
+        <button
+          type="button"
+          className="reader-scroll-top"
+          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+          aria-label="Scroll to top"
+          title="Back to top"
+        >
+          <ArrowUp size={16} />
+        </button>
+      )}
 
       {term.popover && (
         <TermPopover

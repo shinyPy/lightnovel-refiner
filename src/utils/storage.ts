@@ -1,4 +1,4 @@
-import type { ReaderFont, ReaderTheme } from '@/types';
+import type { ReaderFont, ReaderTheme, ReaderWidth } from '@/types';
 
 const STORAGE_KEYS = {
   TOKEN: 'lncrawl_ui_token',
@@ -7,6 +7,7 @@ const STORAGE_KEYS = {
   FONT_FAMILY: 'lncrawl_ui_font_family',
   LINE_HEIGHT: 'lncrawl_ui_line_height',
   SHOW_HIGHLIGHTS: 'lncrawl_ui_show_highlights',
+  READER_WIDTH: 'lncrawl_ui_reader_width',
 } as const;
 
 const VALID_FONTS: readonly ReaderFont[] = [
@@ -79,4 +80,15 @@ export function getStoredShowHighlights(fallback = true): boolean {
 
 export function setStoredShowHighlights(show: boolean): void {
   localStorage.setItem(STORAGE_KEYS.SHOW_HIGHLIGHTS, String(show));
+}
+
+export function getStoredReaderWidth(fallback: ReaderWidth = 'medium'): ReaderWidth {
+  const saved = localStorage.getItem(STORAGE_KEYS.READER_WIDTH);
+  return saved === 'narrow' || saved === 'medium' || saved === 'wide'
+    ? saved
+    : fallback;
+}
+
+export function setStoredReaderWidth(width: ReaderWidth): void {
+  localStorage.setItem(STORAGE_KEYS.READER_WIDTH, width);
 }
