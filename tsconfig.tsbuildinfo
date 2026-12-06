@@ -1,0 +1,1 @@
+{"root":["./src/App.tsx","./src/api.ts","./src/main.tsx","./src/types.ts","./src/components/AiSettingsModal.tsx","./src/components/GlossaryDrawer.tsx","./src/components/LibraryView.tsx","./src/components/LoginView.tsx","./src/components/NovelView.tsx","./src/components/ReaderView.tsx"],"version":"5.9.3"}
