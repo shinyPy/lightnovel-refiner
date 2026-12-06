@@ -1,6 +1,15 @@
 import { Suspense, useCallback, useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate, useOutletContext } from 'react-router-dom';
-import { BookOpen, Library, LogOut, Sparkles } from 'lucide-react';
+import {
+  BookOpen,
+  Coffee,
+  Library,
+  Loader2,
+  LogOut,
+  Moon,
+  Sparkles,
+  Sun,
+} from 'lucide-react';
 import { Toast } from '@/components/ui/Toast';
 import { LoginView } from '@/features/auth/components/LoginView';
 import { useAuth } from '@/features/auth/hooks/useAuth';
@@ -9,6 +18,14 @@ import { useTheme } from '@/hooks/useTheme';
 import { useToast } from '@/hooks/useToast';
 import { ROUTES } from '@/routes';
 import type { ReaderTheme } from '@/types';
+
+const THEME_CYCLE: readonly ReaderTheme[] = ['light', 'sepia', 'dark'];
+
+const THEME_META: Record<ReaderTheme, { label: string; next: ReaderTheme }> = {
+  light: { label: 'Light theme', next: 'sepia' },
+  sepia: { label: 'Sepia theme', next: 'dark' },
+  dark: { label: 'Dark theme', next: 'light' },
+};
 
 export interface AppOutletContext {
   theme: ReaderTheme;
@@ -23,10 +40,17 @@ export function useAppOutletContext() {
 
 function PageFallback() {
   return (
-    <div className="container muted" style={{ padding: 60, textAlign: 'center' }}>
-      Loading...
+    <div className="app-loading-state">
+      <Loader2 size={20} className="spin" />
+      <span>Loading...</span>
     </div>
   );
+}
+
+function ThemeIcon({ theme }: { theme: ReaderTheme }) {
+  if (theme === 'dark') return <Moon size={15} />;
+  if (theme === 'sepia') return <Coffee size={15} />;
+  return <Sun size={15} />;
 }
 
 export function Layout() {
@@ -41,10 +65,19 @@ export function Layout() {
   const { theme, setTheme } = useTheme();
   const { toast, notify } = useToast();
 
+  const cycleTheme = useCallback(() => {
+    const idx = THEME_CYCLE.indexOf(theme);
+    const next = THEME_CYCLE[(idx + 1) % THEME_CYCLE.length];
+    setTheme(next);
+  }, [theme, setTheme]);
+
   if (!authChecked) {
     return (
-      <div className="login-wrap muted">
-        Connecting to lncrawl server...
+      <div className="login-wrap">
+        <div className="app-loading-state">
+          <Loader2 size={22} className="spin" />
+          <span>Connecting to lncrawl server...</span>
+        </div>
       </div>
     );
   }
@@ -60,18 +93,20 @@ export function Layout() {
     onNotify: notify,
   };
 
+  const themeMeta = THEME_META[theme];
+
   return (
     <div className="app-shell">
       <header className="topbar">
-        <div className="row" style={{ gap: 16 }}>
+        <div className="topbar-left">
           <Link to={ROUTES.library()} className="brand">
             <div className="brand-badge">
               <BookOpen size={15} />
             </div>
-            <span>LNCrawl Reader</span>
+            <span className="brand-title">LNCrawl Reader</span>
           </Link>
 
-          <nav className="row hide-mobile" aria-label="Primary navigation" style={{ gap: 4 }}>
+          <nav className="topbar-nav hide-mobile" aria-label="Primary navigation">
             <NavLink
               to={ROUTES.library()}
               end
@@ -85,26 +120,49 @@ export function Layout() {
           </nav>
         </div>
 
-        <div className="row" style={{ gap: 8 }}>
+        <div className="topbar-actions">
           <button
+            type="button"
+            className="btn btn-sm topbar-icon-btn"
+            onClick={cycleTheme}
+            title={`${themeMeta.label} — click to switch`}
+            aria-label={`${themeMeta.label}. Switch to ${themeMeta.next} theme`}
+          >
+            <ThemeIcon theme={theme} />
+          </button>
+
+          <button
+            type="button"
             className="btn btn-sm"
             onClick={() => setAiSettingsOpen(true)}
             title="AI Light Novel Editor Settings"
+            aria-label="AI Editor Settings"
           >
-            <Sparkles size={13} />
-            <span>AI Editor</span>
+            <Sparkles size={14} />
+            <span className="topbar-btn-label">AI Editor</span>
           </button>
-          <span className="muted hide-mobile" style={{ fontSize: 13 }}>
+
+          <span
+            className="topbar-user hide-mobile"
+            title={user.email || user.name || 'Signed in'}
+          >
             {user.name || user.email}
           </span>
-          <button className="btn btn-sm" onClick={logout} title="Sign Out">
-            <LogOut size={13} />
+
+          <button
+            type="button"
+            className="btn btn-sm topbar-icon-btn"
+            onClick={logout}
+            title="Sign Out"
+            aria-label="Sign Out"
+          >
+            <LogOut size={14} />
             <span className="hide-mobile">Sign Out</span>
           </button>
         </div>
       </header>
 
-      <main style={{ flex: 1 }}>
+      <main className="app-main">
         <Suspense fallback={<PageFallback />}>
           <Outlet context={outletContext} />
         </Suspense>

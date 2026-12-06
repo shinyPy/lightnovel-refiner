@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
-import { BookOpen, LogIn } from 'lucide-react';
+import { BookOpen, Eye, EyeOff, Loader2, LogIn } from 'lucide-react';
 import { api, setStoredToken } from '@/api';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 import type { User } from '@/types';
 import { getErrorMessage } from '@/utils/errors';
 
@@ -11,6 +12,7 @@ interface LoginViewProps {
 export function LoginView({ onLogin }: LoginViewProps) {
   const [email, setEmail] = useState('admin');
   const [password, setPassword] = useState('admin');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -32,12 +34,12 @@ export function LoginView({ onLogin }: LoginViewProps) {
   return (
     <div className="login-wrap">
       <form className="card login-card stack" onSubmit={handleSubmit}>
-        <div className="row">
-          <div className="brand-badge">
-            <BookOpen size={16} />
+        <div className="row" style={{ gap: 12 }}>
+          <div className="brand-badge brand-badge-lg">
+            <BookOpen size={18} />
           </div>
           <div>
-            <div style={{ fontWeight: 700, fontSize: 17 }}>lightnovel refiner</div>
+            <div style={{ fontWeight: 700, fontSize: 17 }}>LNCrawl Reader</div>
             <div className="muted">Connect to your local lncrawl server</div>
           </div>
         </div>
@@ -60,27 +62,36 @@ export function LoginView({ onLogin }: LoginViewProps) {
           <label className="muted" htmlFor="password">
             Password
           </label>
-          <input
-            id="password"
-            type="password"
-            className="input"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            autoComplete="current-password"
-            required
-          />
+          <div className="input-with-action">
+            <input
+              id="password"
+              type={showPassword ? 'text' : 'password'}
+              className="input"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete="current-password"
+              required
+            />
+            <button
+              type="button"
+              className="input-action-btn"
+              onClick={() => setShowPassword((v) => !v)}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              title={showPassword ? 'Hide password' : 'Show password'}
+            >
+              {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+            </button>
+          </div>
         </div>
 
-        {error && (
-          <div style={{ color: 'var(--danger)', fontSize: 13 }}>{error}</div>
-        )}
+        {error && <ErrorBanner message={error} />}
 
-        <button className="btn btn-primary" type="submit" disabled={loading}>
-          <LogIn size={15} />
+        <button className="btn btn-primary login-submit" type="submit" disabled={loading}>
+          {loading ? <Loader2 size={15} className="spin" /> : <LogIn size={15} />}
           {loading ? 'Signing in...' : 'Sign In'}
         </button>
 
-        <div className="muted" style={{ fontSize: 12 }}>
+        <div className="muted" style={{ fontSize: 12, lineHeight: 1.45 }}>
           Default dev credentials: <code>admin</code> / <code>admin</code> (make sure{' '}
           <code>make dev</code> is running on port 8181).
         </div>

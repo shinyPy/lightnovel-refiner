@@ -8,6 +8,8 @@ const STORAGE_KEYS = {
   LINE_HEIGHT: 'lncrawl_ui_line_height',
   SHOW_HIGHLIGHTS: 'lncrawl_ui_show_highlights',
   READER_WIDTH: 'lncrawl_ui_reader_width',
+  LIBRARY_VIEW: 'lncrawl_ui_library_view',
+  LIBRARY_SORT: 'lncrawl_ui_library_sort',
 } as const;
 
 const VALID_FONTS: readonly ReaderFont[] = [
@@ -91,4 +93,30 @@ export function getStoredReaderWidth(fallback: ReaderWidth = 'medium'): ReaderWi
 
 export function setStoredReaderWidth(width: ReaderWidth): void {
   localStorage.setItem(STORAGE_KEYS.READER_WIDTH, width);
+}
+
+export function getStoredLibraryViewMode(
+  fallback: 'grid' | 'list' = 'grid',
+): 'grid' | 'list' {
+  const saved = localStorage.getItem(STORAGE_KEYS.LIBRARY_VIEW);
+  return saved === 'grid' || saved === 'list' ? saved : fallback;
+}
+
+export function setStoredLibraryViewMode(mode: 'grid' | 'list'): void {
+  localStorage.setItem(STORAGE_KEYS.LIBRARY_VIEW, mode);
+}
+
+export function getStoredLibrarySort(
+  fallback: 'updated' | 'title' | 'chapters' = 'updated',
+): 'updated' | 'title' | 'chapters' {
+  const saved = localStorage.getItem(STORAGE_KEYS.LIBRARY_SORT);
+  return saved === 'updated' || saved === 'title' || saved === 'chapters'
+    ? saved
+    : fallback;
+}
+
+export function setStoredLibrarySort(
+  sort: 'updated' | 'title' | 'chapters',
+): void {
+  localStorage.setItem(STORAGE_KEYS.LIBRARY_SORT, sort);
 }

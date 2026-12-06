@@ -1,16 +1,37 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { api } from '@/api';
 import { useJobPoller } from '@/hooks/useJobPoller';
 import type { Job, Novel } from '@/types';
 import { clampChapterRange } from '@/utils/chapterRange';
 import { getErrorMessage } from '@/utils/errors';
-import type { CrawlMode, PendingChapterBatch } from '../library.types';
+import {
+  getStoredLibrarySort,
+  getStoredLibraryViewMode,
+  setStoredLibrarySort,
+  setStoredLibraryViewMode,
+} from '@/utils/storage';
+import type {
+  CrawlMode,
+  LibrarySort,
+  LibraryViewMode,
+  PendingChapterBatch,
+} from '../library.types';
+
+const LIBRARY_PAGE_SIZE = 48;
 
 export function useLibrary(onNotify: (msg: string) => void) {
   const [novels, setNovels] = useState<Novel[]>([]);
   const [total, setTotal] = useState(0);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [viewMode, setViewModeState] = useState<LibraryViewMode>(() =>
+    getStoredLibraryViewMode('grid'),
+  );
+  const [sortBy, setSortByState] = useState<LibrarySort>(() =>
+    getStoredLibrarySort('updated'),
+  );
+  const [selectedDomain, setSelectedDomain] = useState<string>('all');
   const [crawlUrl, setCrawlUrl] = useState('');
   const [crawlMode, setCrawlMode] = useState<CrawlMode>('metadata');
   const [customFrom, setCustomFrom] = useState(1);
@@ -20,12 +41,22 @@ export function useLibrary(onNotify: (msg: string) => void) {
   const [chapterBatchJob, setChapterBatchJob] = useState<Job | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const setViewMode = useCallback((mode: LibraryViewMode) => {
+    setViewModeState(mode);
+    setStoredLibraryViewMode(mode);
+  }, []);
+
+  const setSortBy = useCallback((sort: LibrarySort) => {
+    setSortByState(sort);
+    setStoredLibrarySort(sort);
+  }, []);
+
   const loadNovels = useCallback(
     async (query = search) => {
       setLoading(true);
       setError(null);
       try {
-        const res = await api.listNovels(query, 0, 48);
+        const res = await api.listNovels(query, 0, LIBRARY_PAGE_SIZE);
         setNovels(res.items);
         setTotal(res.total);
       } catch (err) {
@@ -36,6 +67,25 @@ export function useLibrary(onNotify: (msg: string) => void) {
     },
     [search],
   );
+
+  const loadMoreNovels = useCallback(async () => {
+    if (loading || loadingMore || novels.length >= total) return;
+    setLoadingMore(true);
+    setError(null);
+    try {
+      const res = await api.listNovels(search, novels.length, LIBRARY_PAGE_SIZE);
+      setNovels((prev) => {
+        const existing = new Set(prev.map((n) => n.id));
+        const nextItems = res.items.filter((n) => !existing.has(n.id));
+        return [...prev, ...nextItems];
+      });
+      setTotal(res.total);
+    } catch (err) {
+      setError(getErrorMessage(err, 'Failed to load more novels'));
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [loading, loadingMore, novels.length, total, search]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -108,6 +158,47 @@ export function useLibrary(onNotify: (msg: string) => void) {
       (chapterBatchJob && !chapterBatchJob.is_done),
   );
 
+  const domains = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const novel of novels) {
+      if (novel.domain) {
+        counts.set(novel.domain, (counts.get(novel.domain) ?? 0) + 1);
+      }
+    }
+    return Array.from(counts.entries())
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .map(([domain, count]) => ({ domain, count }));
+  }, [novels]);
+
+  const effectiveDomain = useMemo(() => {
+    if (selectedDomain === 'all') return 'all';
+    return domains.some((d) => d.domain === selectedDomain)
+      ? selectedDomain
+      : 'all';
+  }, [domains, selectedDomain]);
+
+  const visibleNovels = useMemo(() => {
+    const filtered =
+      effectiveDomain === 'all'
+        ? novels
+        : novels.filter((n) => n.domain === effectiveDomain);
+
+    const sorted = [...filtered];
+    if (sortBy === 'title') {
+      sorted.sort((a, b) => a.title.localeCompare(b.title));
+    } else if (sortBy === 'chapters') {
+      sorted.sort(
+        (a, b) =>
+          b.chapter_count - a.chapter_count || a.title.localeCompare(b.title),
+      );
+    } else {
+      sorted.sort((a, b) => (b.updated_at || 0) - (a.updated_at || 0));
+    }
+    return sorted;
+  }, [novels, effectiveDomain, sortBy]);
+
+  const hasMore = novels.length < total;
+
   async function handleCrawl(e: FormEvent) {
     e.preventDefault();
     const trimmed = crawlUrl.trim();
@@ -142,10 +233,20 @@ export function useLibrary(onNotify: (msg: string) => void) {
 
   return {
     novels,
+    visibleNovels,
     total,
+    hasMore,
     search,
     setSearch,
     loading,
+    loadingMore,
+    viewMode,
+    setViewMode,
+    sortBy,
+    setSortBy,
+    domains,
+    selectedDomain: effectiveDomain,
+    setSelectedDomain,
     crawlUrl,
     setCrawlUrl,
     crawlMode,
@@ -159,6 +260,7 @@ export function useLibrary(onNotify: (msg: string) => void) {
     isBusy,
     error,
     loadNovels,
+    loadMoreNovels,
     handleCrawl,
   };
 }
