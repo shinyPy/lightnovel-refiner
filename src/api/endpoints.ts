@@ -215,6 +215,32 @@ export const api = {
     });
   },
 
+  getNovelParaphraseSettings(novelId: string): Promise<ParaphraseSettings> {
+    return request<ParaphraseSettings>(
+      `/novel/${encodeURIComponent(novelId)}/paraphrase-settings`,
+    );
+  },
+
+  updateNovelParaphraseSettings(
+    novelId: string,
+    body: ParaphraseSettingsUpdate,
+  ): Promise<ParaphraseSettings> {
+    return request<ParaphraseSettings>(
+      `/novel/${encodeURIComponent(novelId)}/paraphrase-settings`,
+      {
+        method: 'PUT',
+        body: JSON.stringify(body),
+      },
+    );
+  },
+
+  resetNovelParaphraseSettings(novelId: string): Promise<ParaphraseSettings> {
+    return request<ParaphraseSettings>(
+      `/novel/${encodeURIComponent(novelId)}/paraphrase-settings`,
+      { method: 'DELETE' },
+    );
+  },
+
   getSourceCookieStatus(domain = 'wtr-lab.com'): Promise<SourceCookieStatus> {
     const params = new URLSearchParams({ domain });
     return request<SourceCookieStatus>(`/settings/source-cookie?${params.toString()}`);

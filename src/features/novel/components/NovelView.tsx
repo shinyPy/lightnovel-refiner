@@ -1,5 +1,8 @@
-import { ArrowLeft, Languages, RefreshCw } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ArrowLeft, Languages, RefreshCw, Sparkles } from 'lucide-react';
+import { api } from '@/api';
 import { GlossaryDrawer } from '@/features/glossary/components/GlossaryDrawer';
+import { AiSettingsModal } from '@/features/settings/components/AiSettingsModal';
 import { NOVEL_CHAPTER_PAGE_SIZE, useNovelDetail } from '../hooks/useNovelDetail';
 import { ChapterListCard } from './ChapterListCard';
 import { MergedChapterListCard } from './MergedChapterListCard';
@@ -22,6 +25,21 @@ export function NovelView({
   onNotify,
 }: NovelViewProps) {
   const detail = useNovelDetail({ novelId, onNotify });
+  const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
+  const [hasCustomAiSettings, setHasCustomAiSettings] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .getNovelParaphraseSettings(novelId)
+      .then((res) => {
+        if (!cancelled) setHasCustomAiSettings(Boolean(res.has_override));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [novelId]);
 
   if (detail.loading && !detail.novel) {
     return (
@@ -51,6 +69,17 @@ export function NovelView({
           <ArrowLeft size={14} /> Library
         </button>
         <div className="row">
+          <button
+            className="btn btn-sm"
+            onClick={() => setAiSettingsOpen(true)}
+            title="Configure AI Editor settings specifically for this novel"
+          >
+            <Sparkles
+              size={14}
+              style={hasCustomAiSettings ? { color: 'var(--accent)' } : undefined}
+            />
+            AI Settings{hasCustomAiSettings ? ' •' : ''}
+          </button>
           <button className="btn btn-sm" onClick={() => detail.setGlossaryOpen(true)}>
             <Languages size={14} />
             Glossary ({termCount})
@@ -136,6 +165,16 @@ export function NovelView({
           saving={detail.savingGlossary}
           onSave={detail.handleSaveGlossary}
           onClose={() => detail.setGlossaryOpen(false)}
+        />
+      )}
+
+      {aiSettingsOpen && (
+        <AiSettingsModal
+          novelId={novelId}
+          novelTitle={detail.novel.title}
+          onClose={() => setAiSettingsOpen(false)}
+          onNotify={onNotify}
+          onSaved={(saved) => setHasCustomAiSettings(Boolean(saved.has_override))}
         />
       )}
     </div>

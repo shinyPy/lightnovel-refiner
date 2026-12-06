@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { GlossaryDrawer } from '@/features/glossary/components/GlossaryDrawer';
+import { AiSettingsModal } from '@/features/settings/components/AiSettingsModal';
 import type { ReaderFont, ReaderTheme } from '@/types';
 import {
   DEFAULT_FONT_SIZE,
@@ -52,19 +53,33 @@ export function ReaderView({
     getStoredShowHighlights(),
   );
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [novelAiSettingsOpen, setNovelAiSettingsOpen] = useState(false);
 
   const closePopoverRef = useRef<() => void>(() => {});
   const handleChapterReset = useCallback(() => {
     closePopoverRef.current();
   }, []);
 
+  const handleOpenNovelAiSettings = useCallback(() => {
+    setToolbarOpen(false);
+    if (readerNovelIdRef.current) {
+      setNovelAiSettingsOpen(true);
+    } else {
+      onOpenAiSettings();
+    }
+  }, [onOpenAiSettings]);
+
+  const readerNovelIdRef = useRef<string | null>(null);
+
   const reader = useReaderChapter({
     chapterId,
     isMerged,
     onChapterReset: handleChapterReset,
-    onOpenAiSettings,
+    onOpenAiSettings: handleOpenNovelAiSettings,
     onNotify,
   });
+
+  readerNovelIdRef.current = reader.data?.novel.id ?? null;
 
   const term = useTermPopover({
     chapterId,
@@ -201,7 +216,7 @@ export function ReaderView({
         onSwitchVersion={(v) => void reader.handleSwitchVersion(v)}
         onParaphrase={(force) => void reader.handleParaphrase(force)}
         onRefetch={() => void reader.handleRefetch()}
-        onOpenAiSettings={onOpenAiSettings}
+        onOpenAiSettings={handleOpenNovelAiSettings}
         onToggleHighlights={handleToggleHighlights}
         onOpenGlossary={() => setDrawerOpen(true)}
         onChangeFontFamily={handleChangeFontFamily}
@@ -236,6 +251,15 @@ export function ReaderView({
           saving={term.savingTerm}
           onSave={term.saveAllGlossary}
           onClose={() => setDrawerOpen(false)}
+        />
+      )}
+
+      {novelAiSettingsOpen && reader.data?.novel.id && (
+        <AiSettingsModal
+          novelId={reader.data.novel.id}
+          novelTitle={reader.data.novel.title}
+          onClose={() => setNovelAiSettingsOpen(false)}
+          onNotify={onNotify}
         />
       )}
     </div>

@@ -26,6 +26,8 @@ export interface ParaphraseSettings {
   max_chunk_chars: number;
   configured_keys: Record<string, ConfiguredKeyInfo>;
   presets: ProviderPreset[];
+  has_override?: boolean;
+  novel_id?: string | null;
 }
 
 export interface ParaphraseSettingsUpdate {
