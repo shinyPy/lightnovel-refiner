@@ -1,61 +1,24 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { BookOpen, LogOut, Sparkles } from 'lucide-react';
-import { api, getStoredToken, setStoredToken } from './api';
-import { AiSettingsModal } from './components/AiSettingsModal';
-import { LibraryView } from './components/LibraryView';
-import { LoginView } from './components/LoginView';
-import { NovelView } from './components/NovelView';
-import { ReaderView } from './components/ReaderView';
-import type { ReaderTheme, User } from './types';
-
-type Route =
-  | { view: 'library' }
-  | { view: 'novel'; novelId: string }
-  | { view: 'reader'; chapterId: string };
+import { Toast } from '@/components/ui/Toast';
+import { LoginView } from '@/features/auth/components/LoginView';
+import { useAuth } from '@/features/auth/hooks/useAuth';
+import { LibraryView } from '@/features/library/components/LibraryView';
+import { NovelView } from '@/features/novel/components/NovelView';
+import { ReaderView } from '@/features/reader/components/ReaderView';
+import { AiSettingsModal } from '@/features/settings/components/AiSettingsModal';
+import { useTheme } from '@/hooks/useTheme';
+import { useToast } from '@/hooks/useToast';
+import type { Route } from '@/types';
 
 export function App() {
-  const [user, setUser] = useState<User | null>(null);
-  const [authChecked, setAuthChecked] = useState(false);
   const [route, setRoute] = useState<Route>({ view: 'library' });
-  const [toast, setToast] = useState<string | null>(null);
   const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
-  const [theme, setTheme] = useState<ReaderTheme>(() => {
-    const saved = localStorage.getItem('lncrawl_ui_theme') as ReaderTheme | null;
-    return saved === 'dark' || saved === 'sepia' || saved === 'light'
-      ? saved
-      : 'light';
-  });
 
-  useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
-    localStorage.setItem('lncrawl_ui_theme', theme);
-  }, [theme]);
-
-  useEffect(() => {
-    const token = getStoredToken();
-    if (!token) {
-      setAuthChecked(true);
-      return;
-    }
-    api
-      .getMe()
-      .then((u) => setUser(u))
-      .catch(() => setStoredToken(null))
-      .finally(() => setAuthChecked(true));
-  }, []);
-
-  function notify(msg: string) {
-    setToast(msg);
-    setTimeout(() => {
-      setToast((prev) => (prev === msg ? null : prev));
-    }, 3200);
-  }
-
-  function handleLogout() {
-    setStoredToken(null);
-    setUser(null);
-    setRoute({ view: 'library' });
-  }
+  const resetRoute = useCallback(() => setRoute({ view: 'library' }), []);
+  const { user, authChecked, setUser, logout } = useAuth(resetRoute);
+  const { theme, setTheme } = useTheme();
+  const { toast, notify } = useToast();
 
   if (!authChecked) {
     return (
@@ -91,7 +54,7 @@ export function App() {
           <span className="muted hide-mobile" style={{ fontSize: 13 }}>
             {user.name || user.email}
           </span>
-          <button className="btn btn-sm" onClick={handleLogout} title="Sign Out">
+          <button className="btn btn-sm" onClick={logout} title="Sign Out">
             <LogOut size={13} />
             <span className="hide-mobile">Sign Out</span>
           </button>
@@ -135,7 +98,7 @@ export function App() {
         />
       )}
 
-      {toast && <div className="toast">{toast}</div>}
+      <Toast message={toast} />
     </div>
   );
 }

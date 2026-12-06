@@ -2,6 +2,7 @@ import type {
   Artifact,
   Chapter,
   ChapterVersion,
+  GlossaryMap,
   GlossaryTermOptionsResponse,
   Job,
   LoginResponse,
@@ -12,85 +13,11 @@ import type {
   ReadChapterResponse,
   SourceCookieStatus,
   User,
-} from './types';
-
-const TOKEN_KEY = 'lncrawl_ui_token';
-
-export function getStoredToken(): string | null {
-  return localStorage.getItem(TOKEN_KEY);
-}
-
-export function setStoredToken(token: string | null): void {
-  if (token) {
-    localStorage.setItem(TOKEN_KEY, token);
-  } else {
-    localStorage.removeItem(TOKEN_KEY);
-  }
-}
-
-export function staticUrl(relativePath: string | null | undefined): string | null {
-  if (!relativePath) return null;
-  const token = getStoredToken();
-  const clean = relativePath.replace(/^\/+/, '');
-  const qs = token ? `?token=${encodeURIComponent(token)}` : '';
-  return `/static/${clean}${qs}`;
-}
-
-export class ApiError extends Error {
-  status: number;
-  detail?: string;
-
-  constructor(status: number, message: string, detail?: string) {
-    super(detail ? `${message}: ${detail}` : message);
-    this.status = status;
-    this.detail = detail;
-  }
-}
-
-async function request<T>(
-  path: string,
-  options: RequestInit = {},
-): Promise<T> {
-  const token = getStoredToken();
-  const headers = new Headers(options.headers);
-  if (token && !headers.has('Authorization')) {
-    headers.set('Authorization', `Bearer ${token}`);
-  }
-  if (options.body && !headers.has('Content-Type')) {
-    headers.set('Content-Type', 'application/json');
-  }
-
-  const res = await fetch(`/api${path}`, {
-    ...options,
-    headers,
-  });
-
-  if (!res.ok) {
-    let message = res.statusText || `HTTP ${res.status}`;
-    let detail: string | undefined;
-    try {
-      const errData = await res.json();
-      if (typeof errData?.error === 'string') message = errData.error;
-      if (typeof errData?.detail === 'string') detail = errData.detail;
-      else if (Array.isArray(errData?.detail)) {
-        detail = errData.detail.map((d: { msg?: string }) => d.msg).join(', ');
-      }
-    } catch {
-      // ignore JSON parse errors
-    }
-    if (res.status === 401) {
-      setStoredToken(null);
-    }
-    throw new ApiError(res.status, message, detail);
-  }
-
-  if (res.status === 204) {
-    return undefined as T;
-  }
-  return res.json() as Promise<T>;
-}
+} from '@/types';
+import { request } from './client';
 
 export const api = {
+  // Auth
   login(email: string, password: string): Promise<LoginResponse> {
     return request<LoginResponse>('/auth/login', {
       method: 'POST',
@@ -102,6 +29,7 @@ export const api = {
     return request<User>('/auth/me');
   },
 
+  // Novels & Chapters
   listNovels(search = '', offset = 0, limit = 24): Promise<Paginated<Novel>> {
     const params = new URLSearchParams({
       search,
@@ -133,8 +61,9 @@ export const api = {
     return request<Artifact[]>(`/novel/${encodeURIComponent(novelId)}/artifacts`);
   },
 
-  getNovelGlossaries(novelId: string): Promise<Record<string, Record<string, string>>> {
-    return request<Record<string, Record<string, string>>>(
+  // Glossaries
+  getNovelGlossaries(novelId: string): Promise<Record<string, GlossaryMap>> {
+    return request<Record<string, GlossaryMap>>(
       `/novel/${encodeURIComponent(novelId)}/glossaries`,
     );
   },
@@ -142,10 +71,10 @@ export const api = {
   updateNovelGlossary(
     novelId: string,
     language: string,
-    terms: Record<string, string>,
-  ): Promise<Record<string, string>> {
+    terms: GlossaryMap,
+  ): Promise<GlossaryMap> {
     const params = new URLSearchParams({ language });
-    return request<Record<string, string>>(
+    return request<GlossaryMap>(
       `/novel/${encodeURIComponent(novelId)}/glossary?${params.toString()}`,
       {
         method: 'PUT',
@@ -168,6 +97,7 @@ export const api = {
     );
   },
 
+  // Reader & Paraphrase
   readChapter(
     chapterId: string,
     autoFetch = true,
@@ -197,6 +127,7 @@ export const api = {
     );
   },
 
+  // Settings
   getParaphraseSettings(): Promise<ParaphraseSettings> {
     return request<ParaphraseSettings>('/settings/paraphrase');
   },
@@ -225,6 +156,7 @@ export const api = {
     });
   },
 
+  // Jobs & Artifacts
   createFetchNovelsJob(urls: string[], full = false): Promise<Job> {
     return request<Job>('/job/create/fetch-novels', {
       method: 'POST',

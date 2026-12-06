@@ -1,23 +1,17 @@
 import { useMemo, useState } from 'react';
 import { Plus, Save, Search, Trash2, X } from 'lucide-react';
+import type { GlossaryMap } from '@/types';
+import type { GlossaryDrawerProps, GlossaryRowItem } from '../glossary.types';
 
-interface Props {
-  language: string;
-  terms: Record<string, string>;
-  saving: boolean;
-  onSave: (updated: Record<string, string>) => Promise<void>;
-  onClose: () => void;
-}
-
-interface RowItem {
-  id: number;
-  raw: string;
-  chosen: string;
-}
-
-export function GlossaryDrawer({ language, terms, saving, onSave, onClose }: Props) {
+export function GlossaryDrawer({
+  language,
+  terms,
+  saving,
+  onSave,
+  onClose,
+}: GlossaryDrawerProps) {
   const [filter, setFilter] = useState('');
-  const [rows, setRows] = useState<RowItem[]>(() =>
+  const [rows, setRows] = useState<GlossaryRowItem[]>(() =>
     Object.entries(terms).map(([raw, chosen], idx) => ({
       id: idx + 1,
       raw,
@@ -38,7 +32,7 @@ export function GlossaryDrawer({ language, terms, saving, onSave, onClose }: Pro
     setRows([{ id: nextId, raw: '', chosen: '' }, ...rows]);
   }
 
-  function updateRow(id: number, patch: Partial<RowItem>) {
+  function updateRow(id: number, patch: Partial<GlossaryRowItem>) {
     setRows((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)));
   }
 
@@ -47,7 +41,7 @@ export function GlossaryDrawer({ language, terms, saving, onSave, onClose }: Pro
   }
 
   async function handleSave() {
-    const next: Record<string, string> = {};
+    const next: GlossaryMap = {};
     for (const row of rows) {
       const raw = row.raw.trim();
       const chosen = row.chosen.trim();

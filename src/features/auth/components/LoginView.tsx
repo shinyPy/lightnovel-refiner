@@ -1,13 +1,14 @@
 import { useState, type FormEvent } from 'react';
 import { BookOpen, LogIn } from 'lucide-react';
-import { api, setStoredToken } from '../api';
-import type { User } from '../types';
+import { api, setStoredToken } from '@/api';
+import type { User } from '@/types';
+import { getErrorMessage } from '@/utils/errors';
 
-interface Props {
+interface LoginViewProps {
   onLogin: (user: User) => void;
 }
 
-export function LoginView({ onLogin }: Props) {
+export function LoginView({ onLogin }: LoginViewProps) {
   const [email, setEmail] = useState('admin');
   const [password, setPassword] = useState('admin');
   const [loading, setLoading] = useState(false);
@@ -22,7 +23,7 @@ export function LoginView({ onLogin }: Props) {
       setStoredToken(res.token);
       onLogin(res.user);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to sign in');
+      setError(getErrorMessage(err, 'Failed to sign in'));
     } finally {
       setLoading(false);
     }
