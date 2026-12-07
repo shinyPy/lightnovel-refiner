@@ -1,5 +1,7 @@
 # lightnovel-refiner
 
+![preview](img/L1.png)
+
 A personal local web novel reader (React + TypeScript + Vite) I built so I could actually read machine-translated fanfics in peace without suffering through raw MTL and AI slop.
 
 Yes, using AI to clean up AI slop is pretty ironic. Still beats squinting at broken pronouns and names changing every three paragraphs.
