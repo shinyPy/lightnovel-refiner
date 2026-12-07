@@ -65,6 +65,18 @@ export function useAiSettings({
   const currentPreset = settings?.presets.find((p) => p.id === provider);
   const keyInfo = settings?.configured_keys[provider];
 
+  const isDirty = Boolean(
+    settings &&
+      (provider !== settings.provider ||
+        model.trim() !== settings.model ||
+        baseUrl.trim() !== settings.base_url ||
+        apiKey.trim().length > 0 ||
+        clearKey ||
+        systemPrompt !== settings.system_prompt ||
+        Math.abs(temperature - settings.temperature) > 0.001 ||
+        maxChunkChars !== settings.max_chunk_chars),
+  );
+
   function handleProviderChange(nextProvider: string) {
     setProvider(nextProvider);
     setApiKey('');
@@ -179,6 +191,7 @@ export function useAiSettings({
     setMaxChunkChars,
     currentPreset,
     keyInfo,
+    isDirty,
     cookieStatus,
     cookieDraft,
     setCookieDraft,
