@@ -1,4 +1,4 @@
-import type { MouseEvent, RefObject } from 'react';
+import { useMemo, type MouseEvent, type RefObject } from 'react';
 import {
   BookOpen,
   ChevronLeft,
@@ -13,6 +13,7 @@ import type {
   ReaderFont,
   ReaderWidth,
 } from '@/types';
+import { formatMarkdownTraces } from '../utils/formatMarkdownTraces';
 
 const FONT_STACKS: Record<ReaderFont, string> = {
   nunito: "'Nunito', -apple-system, BlinkMacSystemFont, sans-serif",
@@ -89,6 +90,12 @@ export function ReaderContent({
   const readingMinutes = data?.word_count
     ? Math.max(1, Math.round(data.word_count / 230))
     : null;
+  const renderedContent = useMemo(() => {
+    if (!data?.content) return '';
+    return activeVersion === 'paraphrased'
+      ? formatMarkdownTraces(data.content)
+      : data.content;
+  }, [data?.content, activeVersion]);
 
   return (
     <article
@@ -185,7 +192,7 @@ export function ReaderContent({
                 lineHeight,
               }}
               onMouseUp={onProseSelection}
-              dangerouslySetInnerHTML={{ __html: data.content }}
+              dangerouslySetInnerHTML={{ __html: renderedContent }}
             />
           )}
 
