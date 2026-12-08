@@ -6,6 +6,9 @@ import type {
   GlossaryMap,
   GlossaryTermOptionsResponse,
   Job,
+  LibraryCreatePayload,
+  LibraryItem,
+  LibraryUpdatePayload,
   LoginResponse,
   MergeChaptersPreviewResponse,
   MergeChaptersRequest,
@@ -19,7 +22,9 @@ import type {
   ReadingProgress,
   ReadingProgressUpdate,
   SourceCookieStatus,
+  SourceItem,
   User,
+  UserLibrary,
   WtrLabGlossaryLink,
   WtrLabLinkPayload,
   WtrLabSearchResult,
@@ -347,6 +352,154 @@ export const api = {
 
   getJob(jobId: string): Promise<Job> {
     return request<Job>(`/job/${encodeURIComponent(jobId)}`);
+  },
+
+  listJobs(params: {
+    offset?: number;
+    limit?: number;
+    type?: number;
+    user_id?: string;
+    status?: number;
+    is_done?: boolean;
+  } = {}): Promise<Paginated<Job>> {
+    const qs = new URLSearchParams();
+    if (params.offset != null) qs.set('offset', String(params.offset));
+    if (params.limit != null) qs.set('limit', String(params.limit));
+    if (params.type != null) qs.set('type', String(params.type));
+    if (params.user_id) qs.set('user_id', params.user_id);
+    if (params.status != null) qs.set('status', String(params.status));
+    if (params.is_done != null) qs.set('is_done', String(params.is_done));
+    const query = qs.toString();
+    return request<Paginated<Job>>(`/jobs${query ? `?${query}` : ''}`);
+  },
+
+  cancelJob(jobId: string): Promise<boolean> {
+    return request<boolean>(`/job/${encodeURIComponent(jobId)}/cancel`, {
+      method: 'POST',
+    });
+  },
+
+  replayJob(jobId: string): Promise<Job> {
+    return request<Job>(`/job/${encodeURIComponent(jobId)}/replay`, {
+      method: 'POST',
+    });
+  },
+
+  deleteJob(jobId: string): Promise<boolean> {
+    return request<boolean>(`/job/${encodeURIComponent(jobId)}`, {
+      method: 'DELETE',
+    });
+  },
+
+  // Libraries
+  listMyLibraries(query = '', offset = 0, limit = 24): Promise<Paginated<UserLibrary>> {
+    const qs = new URLSearchParams({
+      query,
+      offset: String(offset),
+      limit: String(limit),
+    });
+    return request<Paginated<UserLibrary>>(`/library/my?${qs.toString()}`);
+  },
+
+  listPublicLibraries(query = '', offset = 0, limit = 24): Promise<Paginated<UserLibrary>> {
+    const qs = new URLSearchParams({
+      query,
+      offset: String(offset),
+      limit: String(limit),
+    });
+    return request<Paginated<UserLibrary>>(`/library/public?${qs.toString()}`);
+  },
+
+  listFavoriteLibraries(query = '', offset = 0, limit = 24): Promise<Paginated<UserLibrary>> {
+    const qs = new URLSearchParams({
+      query,
+      offset: String(offset),
+      limit: String(limit),
+    });
+    return request<Paginated<UserLibrary>>(`/library/favorites?${qs.toString()}`);
+  },
+
+  listFavoriteLibraryIds(): Promise<string[]> {
+    return request<string[]>('/library/favorite/ids');
+  },
+
+  listMyLibraryItems(): Promise<LibraryItem[]> {
+    return request<LibraryItem[]>('/library/my/list');
+  },
+
+  createLibrary(payload: LibraryCreatePayload): Promise<UserLibrary> {
+    return request<UserLibrary>('/library', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  getLibrary(libraryId: string): Promise<UserLibrary> {
+    return request<UserLibrary>(`/library/${encodeURIComponent(libraryId)}`);
+  },
+
+  updateLibrary(
+    libraryId: string,
+    payload: LibraryUpdatePayload,
+  ): Promise<UserLibrary> {
+    return request<UserLibrary>(`/library/${encodeURIComponent(libraryId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  deleteLibrary(libraryId: string): Promise<boolean> {
+    return request<boolean>(`/library/${encodeURIComponent(libraryId)}`, {
+      method: 'DELETE',
+    });
+  },
+
+  listLibraryNovels(
+    libraryId: string,
+    offset = 0,
+    limit = 48,
+  ): Promise<Paginated<Novel>> {
+    const qs = new URLSearchParams({
+      offset: String(offset),
+      limit: String(limit),
+    });
+    return request<Paginated<Novel>>(
+      `/library/${encodeURIComponent(libraryId)}/novels?${qs.toString()}`,
+    );
+  },
+
+  addNovelToLibrary(libraryId: string, novelId: string): Promise<boolean> {
+    return request<boolean>(
+      `/library/${encodeURIComponent(libraryId)}/novel/${encodeURIComponent(novelId)}`,
+      { method: 'PUT' },
+    );
+  },
+
+  removeNovelFromLibrary(libraryId: string, novelId: string): Promise<boolean> {
+    return request<boolean>(
+      `/library/${encodeURIComponent(libraryId)}/novels/${encodeURIComponent(novelId)}`,
+      { method: 'DELETE' },
+    );
+  },
+
+  favoriteLibrary(libraryId: string): Promise<boolean> {
+    return request<boolean>(
+      `/library/${encodeURIComponent(libraryId)}/favorite`,
+      { method: 'PUT' },
+    );
+  },
+
+  unfavoriteLibrary(libraryId: string): Promise<boolean> {
+    return request<boolean>(
+      `/library/${encodeURIComponent(libraryId)}/favorite`,
+      { method: 'DELETE' },
+    );
+  },
+
+  // Crawler Sources
+  listCrawlerSources(skipRejected = false): Promise<SourceItem[]> {
+    const qs = new URLSearchParams({ skip_rejected: String(skipRejected) });
+    return request<SourceItem[]>(`/sources?${qs.toString()}`);
   },
 
   getEnabledFormats(): Promise<string[]> {

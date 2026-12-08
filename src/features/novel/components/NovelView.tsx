@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   BookDown,
   BookOpen,
+  FolderPlus,
   GitMerge,
   Languages,
   RefreshCw,
@@ -10,6 +11,7 @@ import {
 } from 'lucide-react';
 import { api } from '@/api';
 import { GlossaryDrawer } from '@/features/glossary/components/GlossaryDrawer';
+import { AddToLibraryModal } from '@/features/libraries/components/AddToLibraryModal';
 import { AiSettingsModal } from '@/features/settings/components/AiSettingsModal';
 import { NOVEL_CHAPTER_PAGE_SIZE, useNovelDetail } from '../hooks/useNovelDetail';
 import { ChapterListCard } from './ChapterListCard';
@@ -36,6 +38,7 @@ export function NovelView({
 }: NovelViewProps) {
   const detail = useNovelDetail({ novelId, onNotify });
   const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
+  const [addToLibraryOpen, setAddToLibraryOpen] = useState(false);
   const [hasCustomAiSettings, setHasCustomAiSettings] = useState(false);
   const [activeTab, setActiveTab] = useState<NovelTab>('chapters');
 
@@ -70,7 +73,7 @@ export function NovelView({
       <div className="container stack" style={{ gap: 18 }}>
         <div className="novel-action-bar">
           <button type="button" className="btn btn-sm" onClick={onBack}>
-            <ArrowLeft size={14} /> Library
+            <ArrowLeft size={14} /> Novels
           </button>
         </div>
         <div className="card novel-skeleton-header">
@@ -101,7 +104,7 @@ export function NovelView({
           style={{ width: 'fit-content' }}
           onClick={onBack}
         >
-          <ArrowLeft size={14} /> Back to Library
+          <ArrowLeft size={14} /> Back to Novels
         </button>
         <div className="card" style={{ color: 'var(--danger)' }}>
           {detail.error || 'Novel not found'}
@@ -119,10 +122,19 @@ export function NovelView({
       <div className="novel-action-bar">
         <button type="button" className="btn btn-sm" onClick={onBack}>
           <ArrowLeft size={14} />
-          <span>Library</span>
+          <span>Novels</span>
         </button>
 
         <div className="novel-action-group">
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => setAddToLibraryOpen(true)}
+            title="Add this novel to one of your libraries"
+          >
+            <FolderPlus size={14} />
+            <span className="hide-mobile">Add to Library</span>
+          </button>
           <button
             type="button"
             className="btn btn-sm"
@@ -308,6 +320,15 @@ export function NovelView({
           onSave={detail.handleSaveGlossary}
           onNotify={onNotify}
           onClose={() => detail.setGlossaryOpen(false)}
+        />
+      )}
+
+      {addToLibraryOpen && (
+        <AddToLibraryModal
+          novelId={novelId}
+          novelTitle={detail.novel.title}
+          onNotify={onNotify}
+          onClose={() => setAddToLibraryOpen(false)}
         />
       )}
 

@@ -8,6 +8,7 @@ import {
   Globe,
   Layers,
   Play,
+  Tag,
 } from 'lucide-react';
 import { staticUrl } from '@/api';
 import type { Chapter, MergedChapter, Novel, ReadingProgress } from '@/types';
@@ -32,6 +33,7 @@ export function NovelHeader({
   const [synopsisExpanded, setSynopsisExpanded] = useState(false);
   const cover = novel.cover_available ? staticUrl(novel.cover_file) : null;
   const synopsis = novel.synopsis?.trim() || '';
+  const tags = (novel.tags || []).map((t) => t.trim()).filter(Boolean);
   const isLongSynopsis =
     synopsis.length > 200 || (synopsis.match(/\n/g)?.length ?? 0) >= 2;
 
@@ -66,6 +68,17 @@ export function NovelHeader({
           )}
         </div>
       </div>
+
+      {tags.length > 0 && (
+        <div className="novel-header-tags" aria-label="Novel tags">
+          {tags.map((tag) => (
+            <span key={tag} className="novel-tag-chip">
+              <Tag size={10} />
+              {tag}
+            </span>
+          ))}
+        </div>
+      )}
 
       {synopsis && (
         <div className="novel-header-synopsis">

@@ -16,9 +16,9 @@ export default function NotFoundPage() {
         <p className="muted" style={{ margin: 0 }}>
           The page you are looking for does not exist or may have been moved.
         </p>
-        <Link to={ROUTES.library()} className="btn btn-primary" style={{ marginTop: 8 }}>
+        <Link to={ROUTES.novels()} className="btn btn-primary" style={{ marginTop: 8 }}>
           <ArrowLeft size={15} />
-          Back to Library
+          Back to Novels
         </Link>
       </div>
     </div>

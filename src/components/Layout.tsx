@@ -1,7 +1,10 @@
 import { Suspense, useCallback, useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate, useOutletContext } from 'react-router-dom';
 import {
+  Activity,
+  BookOpen,
   Coffee,
+  Globe,
   Library,
   Loader2,
   LogOut,
@@ -16,7 +19,7 @@ import { AiSettingsModal } from '@/features/settings/components/AiSettingsModal'
 import { useTheme } from '@/hooks/useTheme';
 import { useToast } from '@/hooks/useToast';
 import { ROUTES } from '@/routes';
-import type { ReaderTheme } from '@/types';
+import type { ReaderTheme, User } from '@/types';
 
 const THEME_CYCLE: readonly ReaderTheme[] = ['light', 'sepia', 'dark'];
 
@@ -27,6 +30,7 @@ const THEME_META: Record<ReaderTheme, { label: string; next: ReaderTheme }> = {
 };
 
 export interface AppOutletContext {
+  user: User;
   theme: ReaderTheme;
   onChangeTheme: (theme: ReaderTheme) => void;
   onOpenAiSettings: () => void;
@@ -57,7 +61,7 @@ export function Layout() {
   const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
 
   const resetRoute = useCallback(
-    () => navigate(ROUTES.library(), { replace: true }),
+    () => navigate(ROUTES.novels(), { replace: true }),
     [navigate],
   );
   const { user, authChecked, setUser, logout } = useAuth(resetRoute);
@@ -86,6 +90,7 @@ export function Layout() {
   }
 
   const outletContext: AppOutletContext = {
+    user,
     theme,
     onChangeTheme: setTheme,
     onOpenAiSettings: () => setAiSettingsOpen(true),
@@ -94,25 +99,35 @@ export function Layout() {
 
   const themeMeta = THEME_META[theme];
 
+  const navItems = [
+    { to: ROUTES.novels(), label: 'Novels', icon: BookOpen, end: true },
+    { to: ROUTES.libraries(), label: 'Libraries', icon: Library, end: false },
+    { to: ROUTES.requests(), label: 'Requests', icon: Activity, end: false },
+    { to: ROUTES.sources(), label: 'Sources', icon: Globe, end: false },
+  ];
+
   return (
     <div className="app-shell">
       <header className="topbar">
         <div className="topbar-left">
-          <Link to={ROUTES.library()} className="brand">
+          <Link to={ROUTES.novels()} className="brand">
             <span className="brand-title">lightnovel refiner</span>
           </Link>
 
           <nav className="topbar-nav hide-mobile" aria-label="Primary navigation">
-            <NavLink
-              to={ROUTES.library()}
-              end
-              className={({ isActive }) =>
-                `nav-link ${isActive ? 'active' : ''}`
-              }
-            >
-              <Library size={14} />
-              <span>Library</span>
-            </NavLink>
+            {navItems.map(({ to, label, icon: Icon, end }) => (
+              <NavLink
+                key={to}
+                to={to}
+                end={end}
+                className={({ isActive }) =>
+                  `nav-link ${isActive ? 'active' : ''}`
+                }
+              >
+                <Icon size={14} />
+                <span>{label}</span>
+              </NavLink>
+            ))}
           </nav>
         </div>
 
@@ -157,6 +172,22 @@ export function Layout() {
           </button>
         </div>
       </header>
+
+      <nav className="mobile-subnav" aria-label="Mobile navigation">
+        {navItems.map(({ to, label, icon: Icon, end }) => (
+          <NavLink
+            key={to}
+            to={to}
+            end={end}
+            className={({ isActive }) =>
+              `mobile-subnav-link ${isActive ? 'active' : ''}`
+            }
+          >
+            <Icon size={14} />
+            <span>{label}</span>
+          </NavLink>
+        ))}
+      </nav>
 
       <main className="app-main">
         <Suspense fallback={<PageFallback />}>

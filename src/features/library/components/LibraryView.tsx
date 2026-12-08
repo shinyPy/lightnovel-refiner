@@ -96,7 +96,7 @@ export function LibraryView({ onNotify }: LibraryViewProps) {
     <div className="container library-page stack">
       <div className="library-header">
         <div className="library-header-title-group">
-          <h1 className="library-title">Library</h1>
+          <h1 className="library-title">Novels</h1>
           <span className="pill library-count-pill">
             {library.total.toLocaleString()} {library.total === 1 ? 'novel' : 'novels'}
           </span>
@@ -111,8 +111,8 @@ export function LibraryView({ onNotify }: LibraryViewProps) {
               void library.loadContinueReading();
             }}
             disabled={library.loading}
-            title="Refresh library"
-            aria-label="Refresh library"
+            title="Refresh novels"
+            aria-label="Refresh novels"
           >
             <RefreshCw size={14} className={library.loading ? 'spin' : undefined} />
             <span className="hide-mobile">Refresh</span>
