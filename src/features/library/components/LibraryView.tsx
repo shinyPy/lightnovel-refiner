@@ -1,16 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   ArrowUpDown,
+  Book,
   BookOpen,
   LayoutGrid,
   List,
   Loader2,
+  Play,
   Plus,
   RefreshCw,
   Search,
   X,
 } from 'lucide-react';
+import { staticUrl } from '@/api';
 import { ErrorBanner } from '@/components/ui/ErrorBanner';
+import { ROUTES } from '@/routes';
 import { useLibrary } from '../hooks/useLibrary';
 import type { LibrarySort, LibraryViewMode } from '../library.types';
 import { CrawlNovelForm, CrawlProgressBanner } from './CrawlNovelForm';
@@ -101,7 +106,10 @@ export function LibraryView({ onNotify }: LibraryViewProps) {
           <button
             type="button"
             className="btn btn-sm"
-            onClick={() => void library.loadNovels(library.search)}
+            onClick={() => {
+              void library.loadNovels(library.search);
+              void library.loadContinueReading();
+            }}
             disabled={library.loading}
             title="Refresh library"
             aria-label="Refresh library"
@@ -145,6 +153,89 @@ export function LibraryView({ onNotify }: LibraryViewProps) {
               : undefined
           }
         />
+      )}
+
+      {!hasActiveFilter && library.continueReading.length > 0 && (
+        <section
+          className="continue-reading-section"
+          aria-label="Continue reading"
+        >
+          <div className="continue-reading-header">
+            <h2 className="continue-reading-title">Continue Reading</h2>
+          </div>
+          <div className="continue-reading-grid">
+            {library.continueReading.slice(0, 4).map((entry) => {
+              const cover = entry.novel.cover_available
+                ? staticUrl(entry.novel.cover_file)
+                : null;
+              const pct = Math.round(
+                Math.min(100, Math.max(0, entry.scroll_percent * 100)),
+              );
+              const chapterHref = entry.is_merged
+                ? ROUTES.mergedChapter(entry.chapter_id)
+                : ROUTES.chapter(entry.chapter_id);
+              const chapterLabel = entry.chapter_serial != null
+                ? entry.is_merged
+                  ? `Merged #${entry.chapter_serial}`
+                  : `Chapter ${entry.chapter_serial}`
+                : entry.is_merged
+                  ? 'Merged Chapter'
+                  : 'Chapter';
+
+              return (
+                <div key={entry.novel_id} className="continue-reading-card">
+                  <Link
+                    to={ROUTES.novel(entry.novel_id)}
+                    className="continue-reading-cover-link"
+                    title={entry.novel.title}
+                  >
+                    {cover ? (
+                      <img
+                        src={cover}
+                        alt={entry.novel.title}
+                        className="continue-reading-cover"
+                        loading="lazy"
+                      />
+                    ) : (
+                      <div className="continue-reading-cover novel-cover-placeholder">
+                        <Book size={18} />
+                      </div>
+                    )}
+                  </Link>
+
+                  <div className="continue-reading-body">
+                    <Link
+                      to={ROUTES.novel(entry.novel_id)}
+                      className="continue-reading-novel-title"
+                    >
+                      {entry.novel.title}
+                    </Link>
+                    <div className="continue-reading-meta muted">
+                      <span>{chapterLabel}</span>
+                      {pct > 0 && <span> · {pct}%</span>}
+                    </div>
+                    <div
+                      className="continue-reading-track"
+                      aria-hidden="true"
+                    >
+                      <div
+                        className="continue-reading-fill"
+                        style={{ width: `${Math.max(4, pct)}%` }}
+                      />
+                    </div>
+                    <Link
+                      to={chapterHref}
+                      className="btn btn-primary btn-xs continue-reading-btn"
+                    >
+                      <Play size={11} />
+                      <span>Continue Reading</span>
+                    </Link>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
       )}
 
       <div className="library-toolbar">
@@ -199,6 +290,7 @@ export function LibraryView({ onNotify }: LibraryViewProps) {
               aria-label="Sort novels"
             >
               <option value="updated">Recently updated</option>
+              <option value="recent_read">Recently read</option>
               <option value="title">Title (A–Z)</option>
               <option value="chapters">Most chapters</option>
             </select>
@@ -325,6 +417,7 @@ export function LibraryView({ onNotify }: LibraryViewProps) {
                 key={novel.id}
                 novel={novel}
                 viewMode={library.viewMode}
+                progress={library.progressByNovelId.get(novel.id)}
               />
             ))}
           </div>

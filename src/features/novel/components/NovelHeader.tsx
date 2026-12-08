@@ -7,12 +7,14 @@ import {
   GitMerge,
   Globe,
   Layers,
+  Play,
 } from 'lucide-react';
 import { staticUrl } from '@/api';
-import type { Chapter, MergedChapter, Novel } from '@/types';
+import type { Chapter, MergedChapter, Novel, ReadingProgress } from '@/types';
 
 interface NovelHeaderProps {
   novel: Novel;
+  readingProgress?: ReadingProgress | null;
   firstChapter?: Chapter;
   firstMergedChapter?: MergedChapter;
   onOpenChapter: (chapterId: string) => void;
@@ -21,6 +23,7 @@ interface NovelHeaderProps {
 
 export function NovelHeader({
   novel,
+  readingProgress,
   firstChapter,
   firstMergedChapter,
   onOpenChapter,
@@ -94,12 +97,38 @@ export function NovelHeader({
         </div>
       )}
 
-      {(firstChapter || firstMergedChapter) && (
+      {(readingProgress || firstChapter || firstMergedChapter) && (
         <div className="novel-header-actions">
-          {firstChapter && (
+          {readingProgress && (
             <button
               type="button"
               className="btn btn-primary"
+              onClick={() => {
+                if (readingProgress.is_merged && onOpenMergedChapter) {
+                  onOpenMergedChapter(readingProgress.chapter_id);
+                } else {
+                  onOpenChapter(readingProgress.chapter_id);
+                }
+              }}
+            >
+              <Play size={15} />
+              <span>
+                Continue{' '}
+                {readingProgress.chapter_serial != null
+                  ? readingProgress.is_merged
+                    ? `Merged #${readingProgress.chapter_serial}`
+                    : `Chapter ${readingProgress.chapter_serial}`
+                  : 'Reading'}
+                {readingProgress.scroll_percent > 0.01
+                  ? ` (${Math.round(readingProgress.scroll_percent * 100)}%)`
+                  : ''}
+              </span>
+            </button>
+          )}
+          {firstChapter && (
+            <button
+              type="button"
+              className={`btn${readingProgress ? '' : ' btn-primary'}`}
               onClick={() => onOpenChapter(firstChapter.id)}
             >
               <BookOpen size={15} />

@@ -161,6 +161,7 @@ export function NovelView({
 
       <NovelHeader
         novel={detail.novel}
+        readingProgress={detail.readingProgress}
         firstChapter={detail.firstChapter}
         firstMergedChapter={detail.firstMergedChapter}
         onOpenChapter={onOpenChapter}

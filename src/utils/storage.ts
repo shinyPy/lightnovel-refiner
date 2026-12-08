@@ -1,4 +1,9 @@
-import type { ReaderFont, ReaderTheme, ReaderWidth } from '@/types';
+import type {
+  ReaderFont,
+  ReaderTheme,
+  ReaderWidth,
+  ReadingProgress,
+} from '@/types';
 
 const STORAGE_KEYS = {
   TOKEN: 'lncrawl_ui_token',
@@ -10,7 +15,10 @@ const STORAGE_KEYS = {
   READER_WIDTH: 'lncrawl_ui_reader_width',
   LIBRARY_VIEW: 'lncrawl_ui_library_view',
   LIBRARY_SORT: 'lncrawl_ui_library_sort',
+  READING_PROGRESS: 'lncrawl_ui_reading_progress_v1',
 } as const;
+
+const MAX_LOCAL_PROGRESS_ENTRIES = 150;
 
 const VALID_FONTS: readonly ReaderFont[] = [
   'nunito',
@@ -107,16 +115,78 @@ export function setStoredLibraryViewMode(mode: 'grid' | 'list'): void {
 }
 
 export function getStoredLibrarySort(
-  fallback: 'updated' | 'title' | 'chapters' = 'updated',
-): 'updated' | 'title' | 'chapters' {
+  fallback: 'updated' | 'recent_read' | 'title' | 'chapters' = 'updated',
+): 'updated' | 'recent_read' | 'title' | 'chapters' {
   const saved = localStorage.getItem(STORAGE_KEYS.LIBRARY_SORT);
-  return saved === 'updated' || saved === 'title' || saved === 'chapters'
+  return saved === 'updated' ||
+    saved === 'recent_read' ||
+    saved === 'title' ||
+    saved === 'chapters'
     ? saved
     : fallback;
 }
 
 export function setStoredLibrarySort(
-  sort: 'updated' | 'title' | 'chapters',
+  sort: 'updated' | 'recent_read' | 'title' | 'chapters',
 ): void {
   localStorage.setItem(STORAGE_KEYS.LIBRARY_SORT, sort);
+}
+
+type LocalProgressMap = Record<string, ReadingProgress>;
+
+function readLocalProgressMap(): LocalProgressMap {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.READING_PROGRESS);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return {};
+    }
+    return parsed as LocalProgressMap;
+  } catch {
+    return {};
+  }
+}
+
+function writeLocalProgressMap(map: LocalProgressMap): void {
+  try {
+    const entries = Object.entries(map);
+    if (entries.length > MAX_LOCAL_PROGRESS_ENTRIES) {
+      entries.sort((a, b) => (b[1]?.updated_at ?? 0) - (a[1]?.updated_at ?? 0));
+      const trimmed: LocalProgressMap = {};
+      for (const [k, v] of entries.slice(0, MAX_LOCAL_PROGRESS_ENTRIES)) {
+        trimmed[k] = v;
+      }
+      localStorage.setItem(STORAGE_KEYS.READING_PROGRESS, JSON.stringify(trimmed));
+      return;
+    }
+    localStorage.setItem(STORAGE_KEYS.READING_PROGRESS, JSON.stringify(map));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function getLocalReadingProgressByNovel(
+  novelId: string,
+): ReadingProgress | null {
+  const map = readLocalProgressMap();
+  return map[`novel:${novelId}`] ?? null;
+}
+
+export function getLocalReadingProgressByChapter(
+  chapterId: string,
+  isMerged: boolean,
+): ReadingProgress | null {
+  const map = readLocalProgressMap();
+  return map[`${isMerged ? 'merged' : 'chapter'}:${chapterId}`] ?? null;
+}
+
+export function setLocalReadingProgress(progress: ReadingProgress): void {
+  const map = readLocalProgressMap();
+  const chapterKey = `${progress.is_merged ? 'merged' : 'chapter'}:${progress.chapter_id}`;
+  map[chapterKey] = progress;
+  if (progress.novel_id) {
+    map[`novel:${progress.novel_id}`] = progress;
+  }
+  writeLocalProgressMap(map);
 }

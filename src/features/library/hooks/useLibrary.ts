@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { api } from '@/api';
 import { useJobPoller } from '@/hooks/useJobPoller';
-import type { Job, Novel } from '@/types';
+import type { ContinueReadingEntry, Job, Novel } from '@/types';
 import { clampChapterRange } from '@/utils/chapterRange';
 import { getErrorMessage } from '@/utils/errors';
 import {
@@ -21,6 +21,9 @@ const LIBRARY_PAGE_SIZE = 48;
 
 export function useLibrary(onNotify: (msg: string) => void) {
   const [novels, setNovels] = useState<Novel[]>([]);
+  const [continueReading, setContinueReading] = useState<ContinueReadingEntry[]>(
+    [],
+  );
   const [total, setTotal] = useState(0);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
@@ -49,6 +52,15 @@ export function useLibrary(onNotify: (msg: string) => void) {
   const setSortBy = useCallback((sort: LibrarySort) => {
     setSortByState(sort);
     setStoredLibrarySort(sort);
+  }, []);
+
+  const loadContinueReading = useCallback(async () => {
+    try {
+      const items = await api.listReadingProgress(50);
+      setContinueReading(items);
+    } catch {
+      // Non-fatal if backend doesn't have progress yet
+    }
   }, []);
 
   const loadNovels = useCallback(
@@ -86,6 +98,10 @@ export function useLibrary(onNotify: (msg: string) => void) {
       setLoadingMore(false);
     }
   }, [loading, loadingMore, novels.length, total, search]);
+
+  useEffect(() => {
+    void loadContinueReading();
+  }, [loadContinueReading]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -177,6 +193,14 @@ export function useLibrary(onNotify: (msg: string) => void) {
       : 'all';
   }, [domains, selectedDomain]);
 
+  const progressByNovelId = useMemo(() => {
+    const map = new Map<string, ContinueReadingEntry>();
+    for (const entry of continueReading) {
+      map.set(entry.novel_id, entry);
+    }
+    return map;
+  }, [continueReading]);
+
   const visibleNovels = useMemo(() => {
     const filtered =
       effectiveDomain === 'all'
@@ -184,7 +208,14 @@ export function useLibrary(onNotify: (msg: string) => void) {
         : novels.filter((n) => n.domain === effectiveDomain);
 
     const sorted = [...filtered];
-    if (sortBy === 'title') {
+    if (sortBy === 'recent_read') {
+      sorted.sort((a, b) => {
+        const readA = progressByNovelId.get(a.id)?.updated_at ?? 0;
+        const readB = progressByNovelId.get(b.id)?.updated_at ?? 0;
+        if (readA !== readB) return readB - readA;
+        return (b.updated_at || 0) - (a.updated_at || 0);
+      });
+    } else if (sortBy === 'title') {
       sorted.sort((a, b) => a.title.localeCompare(b.title));
     } else if (sortBy === 'chapters') {
       sorted.sort(
@@ -195,7 +226,7 @@ export function useLibrary(onNotify: (msg: string) => void) {
       sorted.sort((a, b) => (b.updated_at || 0) - (a.updated_at || 0));
     }
     return sorted;
-  }, [novels, effectiveDomain, sortBy]);
+  }, [novels, effectiveDomain, sortBy, progressByNovelId]);
 
   const hasMore = novels.length < total;
 
@@ -233,6 +264,8 @@ export function useLibrary(onNotify: (msg: string) => void) {
 
   return {
     novels,
+    continueReading,
+    progressByNovelId,
     visibleNovels,
     total,
     hasMore,
@@ -260,6 +293,7 @@ export function useLibrary(onNotify: (msg: string) => void) {
     isBusy,
     error,
     loadNovels,
+    loadContinueReading,
     loadMoreNovels,
     handleCrawl,
   };

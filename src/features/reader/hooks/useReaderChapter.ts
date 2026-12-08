@@ -10,6 +10,7 @@ import type {
 } from '@/types';
 import { getErrorMessage } from '@/utils/errors';
 import { resolveGlossaryForLanguage } from '@/utils/glossary';
+import { getLocalReadingProgressByChapter } from '@/utils/storage';
 
 export function adaptMergedReadResponse(
   res: ReadMergedChapterResponse,
@@ -54,8 +55,11 @@ export function useReaderChapter({
   const [data, setData] = useState<ReadChapterResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [preferredVersion, setPreferredVersion] =
-    useState<ChapterVersion>('paraphrased');
+  const [preferredVersion, setPreferredVersion] = useState<ChapterVersion>(
+    () =>
+      getLocalReadingProgressByChapter(chapterId, isMerged)?.version ??
+      'paraphrased',
+  );
   const [paraphraseJob, setParaphraseJob] = useState<Job | null>(null);
   const [startingParaphrase, setStartingParaphrase] = useState(false);
   const [refetchJob, setRefetchJob] = useState<Job | null>(null);
@@ -114,11 +118,16 @@ export function useReaderChapter({
   );
 
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'instant' });
+    const localVersion =
+      getLocalReadingProgressByChapter(chapterId, isMerged)?.version;
+    if (localVersion && localVersion !== preferredVersionRef.current) {
+      setPreferredVersion(localVersion);
+      preferredVersionRef.current = localVersion;
+    }
     setParaphraseJob(null);
     setRefetchJob(null);
-    void loadChapter();
-  }, [chapterId, loadChapter]);
+    void loadChapter(localVersion);
+  }, [chapterId, isMerged, loadChapter]);
 
   // Poll active refetch background job
   useJobPoller({

@@ -2,6 +2,7 @@ import type {
   Artifact,
   Chapter,
   ChapterVersion,
+  ContinueReadingEntry,
   GlossaryMap,
   GlossaryTermOptionsResponse,
   Job,
@@ -15,6 +16,8 @@ import type {
   ParaphraseSettingsUpdate,
   ReadChapterResponse,
   ReadMergedChapterResponse,
+  ReadingProgress,
+  ReadingProgressUpdate,
   SourceCookieStatus,
   User,
 } from '@/types';
@@ -292,5 +295,34 @@ export const api = {
 
   getEnabledFormats(): Promise<string[]> {
     return request<string[]>('/artifact/enabled-formats');
+  },
+
+  // Reading Progress (cross-device sync)
+  listReadingProgress(limit = 50): Promise<ContinueReadingEntry[]> {
+    const params = new URLSearchParams({ limit: String(limit) });
+    return request<ContinueReadingEntry[]>(
+      `/read-history/progress?${params.toString()}`,
+    );
+  },
+
+  getReadingProgress(novelId: string): Promise<ReadingProgress | null> {
+    return request<ReadingProgress | null>(
+      `/read-history/progress/${encodeURIComponent(novelId)}`,
+    );
+  },
+
+  saveReadingProgress(
+    novelId: string,
+    body: ReadingProgressUpdate,
+    keepalive = false,
+  ): Promise<ReadingProgress> {
+    return request<ReadingProgress>(
+      `/read-history/progress/${encodeURIComponent(novelId)}`,
+      {
+        method: 'PUT',
+        body: JSON.stringify(body),
+        keepalive,
+      },
+    );
   },
 };

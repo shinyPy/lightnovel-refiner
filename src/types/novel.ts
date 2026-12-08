@@ -107,3 +107,32 @@ export interface ReadMergedChapterResponse {
   is_paraphrased?: boolean;
   paraphrase_job?: Job | null;
 }
+
+export interface ReadingProgress {
+  novel_id: string;
+  chapter_id: string;
+  is_merged: boolean;
+  chapter_serial?: number | null;
+  chapter_title?: string | null;
+  version: ChapterVersion;
+  block_index: number;
+  block_offset_ratio: number;
+  scroll_percent: number;
+  updated_at: number;
+}
+
+export interface ReadingProgressUpdate {
+  chapter_id: string;
+  is_merged: boolean;
+  chapter_serial?: number | null;
+  chapter_title?: string | null;
+  version: ChapterVersion;
+  block_index: number;
+  block_offset_ratio: number;
+  scroll_percent: number;
+  updated_at?: number;
+}
+
+export interface ContinueReadingEntry extends ReadingProgress {
+  novel: Novel;
+}

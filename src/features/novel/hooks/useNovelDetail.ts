@@ -9,11 +9,13 @@ import type {
   MergeChaptersPreviewResponse,
   MergedChapter,
   Novel,
+  ReadingProgress,
 } from '@/types';
 import { clampChapterRange } from '@/utils/chapterRange';
 import { copyChapterAsRichText } from '@/utils/clipboard';
 import { getErrorMessage } from '@/utils/errors';
 import { resolveGlossaryForLanguage } from '@/utils/glossary';
+import { getLocalReadingProgressByNovel } from '@/utils/storage';
 
 export const NOVEL_CHAPTER_PAGE_SIZE = 50;
 
@@ -24,6 +26,9 @@ interface UseNovelDetailOptions {
 
 export function useNovelDetail({ novelId, onNotify }: UseNovelDetailOptions) {
   const [novel, setNovel] = useState<Novel | null>(null);
+  const [readingProgress, setReadingProgress] = useState<ReadingProgress | null>(
+    () => getLocalReadingProgressByNovel(novelId),
+  );
   const [chapters, setChapters] = useState<Chapter[]>([]);
   const [firstChapter, setFirstChapter] = useState<Chapter | null>(null);
   const [chapterTotal, setChapterTotal] = useState(0);
@@ -86,7 +91,7 @@ export function useNovelDetail({ novelId, onNotify }: UseNovelDetailOptions) {
       setLoading(true);
       setError(null);
       try {
-        const [n, ch, art, fmts, gl, merged] = await Promise.all([
+        const [n, ch, art, fmts, gl, merged, remoteProgress] = await Promise.all([
           api.getNovel(novelId),
           api.getNovelChapters(novelId, nextOffset, NOVEL_CHAPTER_PAGE_SIZE),
           api.getNovelArtifacts(novelId),
@@ -95,7 +100,18 @@ export function useNovelDetail({ novelId, onNotify }: UseNovelDetailOptions) {
           api
             .getNovelMergedChapters(novelId, mergedOffset, NOVEL_CHAPTER_PAGE_SIZE)
             .catch(() => ({ total: 0, offset: 0, limit: NOVEL_CHAPTER_PAGE_SIZE, items: [] })),
+          api.getReadingProgress(novelId).catch(() => null),
         ]);
+        const localProgress = getLocalReadingProgressByNovel(novelId);
+        if (remoteProgress && localProgress) {
+          setReadingProgress(
+            remoteProgress.updated_at >= localProgress.updated_at
+              ? remoteProgress
+              : localProgress,
+          );
+        } else {
+          setReadingProgress(remoteProgress ?? localProgress);
+        }
         setNovel(n);
         setChapters(ch.items);
         if (nextOffset === 0) {
@@ -324,6 +340,7 @@ export function useNovelDetail({ novelId, onNotify }: UseNovelDetailOptions) {
 
   return {
     novel,
+    readingProgress,
     chapters,
     firstChapter: firstChapter ?? chapters[0],
     chapterTotal,

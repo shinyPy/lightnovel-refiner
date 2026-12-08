@@ -18,6 +18,7 @@ import {
   setStoredShowHighlights,
 } from '@/utils/storage';
 import { useReaderChapter } from '../hooks/useReaderChapter';
+import { useReadingProgress } from '../hooks/useReadingProgress';
 import { useTermPopover } from '../hooks/useTermPopover';
 import { ReaderContent } from './ReaderContent';
 import { ReaderHeaderBar } from './ReaderHeaderBar';
@@ -106,6 +107,26 @@ export function ReaderView({
   });
 
   closePopoverRef.current = term.closePopover;
+
+  const syncScrollIndicators = useCallback(() => {
+    const y = window.scrollY;
+    const docHeight =
+      document.documentElement.scrollHeight - window.innerHeight;
+    const pct =
+      docHeight > 0 ? Math.min(100, Math.max(0, (y / docHeight) * 100)) : 0;
+    setProgress(pct);
+    setShowScrollTop(y > 420);
+  }, []);
+
+  useReadingProgress({
+    chapterId,
+    isMerged,
+    data: reader.data,
+    activeVersion: reader.activeVersion,
+    proseRef: term.proseRef,
+    onRestoreVersion: reader.handleSwitchVersion,
+    onSyncScrollUi: syncScrollIndicators,
+  });
 
   useEffect(() => {
     setToolbarOpen(false);
