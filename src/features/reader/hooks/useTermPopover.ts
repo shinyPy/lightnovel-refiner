@@ -264,6 +264,21 @@ export function useTermPopover({
     }
   }
 
+  async function refreshChapter() {
+    if (!data) return;
+    optionsCacheRef.current = {};
+    try {
+      const refreshed = isMerged
+        ? adaptMergedReadResponse(
+            await api.readMergedChapter(chapterId, activeVersion),
+          )
+        : await api.readChapter(chapterId, false, activeVersion);
+      onDataChange(refreshed);
+    } catch (err) {
+      onNotify(getErrorMessage(err, 'Failed to refresh chapter'));
+    }
+  }
+
   return {
     popover,
     closePopover,
@@ -279,5 +294,6 @@ export function useTermPopover({
     handleProseSelection,
     saveSingleTerm,
     saveAllGlossary,
+    refreshChapter,
   };
 }

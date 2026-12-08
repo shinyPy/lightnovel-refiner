@@ -439,10 +439,15 @@ export function ReaderView({
 
       {drawerOpen && reader.data && (
         <GlossaryDrawer
+          novelId={reader.data.novel.id}
+          novelTitle={reader.data.novel.title}
+          novelDomain={reader.data.novel.domain}
           language={reader.glossaryLang}
           terms={reader.glossary}
           saving={term.savingTerm}
           onSave={term.saveAllGlossary}
+          onWtrLabLinkChanged={term.refreshChapter}
+          onNotify={onNotify}
           onClose={() => setDrawerOpen(false)}
         />
       )}

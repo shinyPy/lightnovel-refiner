@@ -299,10 +299,14 @@ export function NovelView({
 
       {detail.glossaryOpen && (
         <GlossaryDrawer
+          novelId={novelId}
+          novelTitle={detail.novel.title}
+          novelDomain={detail.novel.domain}
           language={detail.glossaryLang}
           terms={detail.glossary}
           saving={detail.savingGlossary}
           onSave={detail.handleSaveGlossary}
+          onNotify={onNotify}
           onClose={() => detail.setGlossaryOpen(false)}
         />
       )}

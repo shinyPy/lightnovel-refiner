@@ -2,12 +2,18 @@ import { useMemo, useState } from 'react';
 import { Plus, Save, Search, Trash2, X } from 'lucide-react';
 import type { GlossaryMap } from '@/types';
 import type { GlossaryDrawerProps, GlossaryRowItem } from '../glossary.types';
+import { WtrLabLinkSection } from './WtrLabLinkSection';
 
 export function GlossaryDrawer({
+  novelId,
+  novelTitle,
+  novelDomain,
   language,
   terms,
   saving,
   onSave,
+  onWtrLabLinkChanged,
+  onNotify,
   onClose,
 }: GlossaryDrawerProps) {
   const [filter, setFilter] = useState('');
@@ -68,6 +74,16 @@ export function GlossaryDrawer({
             <X size={16} />
           </button>
         </div>
+
+        {novelId && novelDomain !== 'wtr-lab.com' && (
+          <WtrLabLinkSection
+            novelId={novelId}
+            novelTitle={novelTitle}
+            language={language}
+            onLinkChanged={onWtrLabLinkChanged}
+            onNotify={onNotify}
+          />
+        )}
 
         <div className="row">
           <div className="row" style={{ flex: 1 }}>

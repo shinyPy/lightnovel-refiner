@@ -4,9 +4,9 @@
 
 A personal local web novel reader (React + TypeScript + Vite) I built so I could actually read machine-translated fanfics in peace without suffering through raw MTL and AI slop.
 
-Yes, using AI to clean up AI slop is pretty ironic. Still beats squinting at broken pronouns and names changing every three paragraphs.
+Yes, using AI to clean up AI slop is pretty ironic. Still beats squinting frustatingly at broken pronouns and names changing every three paragraphs. Trust me, I've been down into the rabbit hole.
 
-> **Heads up on the backend:** This won't work with upstream `lncrawl/lightnovel-crawler`. You need my modified fork at [`shinyPy/lightnovel-crawler`](https://github.com/shinyPy/lightnovel-crawler), which adds the APIs for glossary-safe paraphrasing, plain-text/span term replacement, WTR-Lab community votes, encrypted session cookies, forced chapter refetching, and paraphrased exports.
+> **Heads up on the backend:** This won't work with upstream `lncrawl/lightnovel-crawler`. You need my modified fork at [`shinyPy/lightnovel-crawler`](https://github.com/shinyPy/lightnovel-crawler), which adds the APIs for glossary-safe paraphrasing, plain-text/span term replacement, WTR-Lab community votes & cross-source glossary linking, encrypted session cookies, forced chapter refetching, and paraphrased exports.
 
 ## What it does
 
@@ -15,6 +15,7 @@ Yes, using AI to clean up AI slop is pretty ironic. Still beats squinting at bro
 - **WTR-Lab login:** Paste your browser session cookie (after logging in via GitHub/Google OAuth) under **AI Editor → WTR-Lab Login** to fetch authenticated AI-translated chapters.
 - **Fix names and terms once, everywhere:**
   - Tap or click any highlighted term to pick from WTR-Lab community-voted translations (with vote counts) or just type your own.
+  - **Cross-source WTR-Lab glossaries:** Reading a novel from somewhere with better translations (like Webnovel.com) that also exists on WTR-Lab? Link the matching WTR-Lab series inside the Glossary drawer to pull in its exact fandom/FF glossaries and community votes. Keep it on **Highlight Only** so it doesn't touch the original translation unless you click to swap a term, or flip on **Auto-Replace** to apply WTR-Lab defaults automatically.
   - Highlight any plain-text word or phrase in a chapter (like `Kong` → `Sora`) to swap it across the entire novel, paraphrased chapters, and exports.
 - **AI rewriter that respects your glossary:** Clean up stiff MTL into readable English using **Gemini**, **DeepSeek**, **OpenAI**, **OpenRouter**, **local Ollama**, or any OpenAI-compatible endpoint. You can set global defaults and override the model or prompt per novel. Glossary terms stay locked during rewrites, and the original text is never overwritten—just flip between **Original** and **Paraphrased** whenever you want.
 - **Clean exports:** Export to **EPUB**, **JSON**, or **TXT** with your glossary terms applied and the option to use your paraphrased chapters when available.
@@ -22,6 +23,10 @@ Yes, using AI to clean up AI slop is pretty ironic. Still beats squinting at bro
   - Light, Sepia, and Dark themes; 5 fonts (**Nunito**, **Roboto**, **Lora**, **Lexend**, **OpenDyslexic**); adjustable font size, line height, desktop width (**Narrow** / **Medium** / **Wide**), and toggleable glossary highlights.
   - Sticky header with progress bar and quick toggles (auto-hides when scrolling down on mobile, with bottom-sheet controls instead of desktop popovers).
   - **Keyboard shortcuts (desktop):** `←` / `→` prev/next chapter, `S` or `T` reader settings, `G` glossary, `H` toggle highlights, `V` Original/Paraphrased, `Esc` close panel.
+
+## Where this is headed
+
+This is slowly turning into an amalgamation of overly specific, complex crawling tricks stitched into one reader. Next up on my radar: pulling in **Webnovel.com comments (including inline paragraph comments)**;whenever a novel is crawled from Webnovel.com, because half the fun of reading there is seeing people react to the exact same unhinged paragraph you just read (and idfk if it even possible to begin with).
 
 ## Running it locally
 

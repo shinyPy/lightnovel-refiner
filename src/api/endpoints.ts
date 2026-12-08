@@ -20,6 +20,9 @@ import type {
   ReadingProgressUpdate,
   SourceCookieStatus,
   User,
+  WtrLabGlossaryLink,
+  WtrLabLinkPayload,
+  WtrLabSearchResult,
 } from '@/types';
 import { request } from './client';
 
@@ -171,6 +174,59 @@ export const api = {
     }
     return request<GlossaryTermOptionsResponse>(
       `/novel/${encodeURIComponent(novelId)}/glossary/options?${params.toString()}`,
+    );
+  },
+
+  searchWtrLabNovels(query: string): Promise<WtrLabSearchResult[]> {
+    const params = new URLSearchParams({ q: query });
+    return request<WtrLabSearchResult[]>(`/novel/wtrlab/search?${params.toString()}`);
+  },
+
+  getWtrLabGlossaryLink(
+    novelId: string,
+    language?: string,
+  ): Promise<WtrLabGlossaryLink> {
+    const params = new URLSearchParams();
+    if (language) {
+      params.set('language', language);
+    }
+    const qs = params.toString();
+    return request<WtrLabGlossaryLink>(
+      `/novel/${encodeURIComponent(novelId)}/glossary/wtrlab-link${qs ? `?${qs}` : ''}`,
+    );
+  },
+
+  linkWtrLabGlossary(
+    novelId: string,
+    payload: WtrLabLinkPayload,
+    language?: string,
+  ): Promise<WtrLabGlossaryLink> {
+    const params = new URLSearchParams();
+    if (language) {
+      params.set('language', language);
+    }
+    const qs = params.toString();
+    return request<WtrLabGlossaryLink>(
+      `/novel/${encodeURIComponent(novelId)}/glossary/wtrlab-link${qs ? `?${qs}` : ''}`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    );
+  },
+
+  unlinkWtrLabGlossary(
+    novelId: string,
+    language?: string,
+  ): Promise<WtrLabGlossaryLink> {
+    const params = new URLSearchParams();
+    if (language) {
+      params.set('language', language);
+    }
+    const qs = params.toString();
+    return request<WtrLabGlossaryLink>(
+      `/novel/${encodeURIComponent(novelId)}/glossary/wtrlab-link${qs ? `?${qs}` : ''}`,
+      { method: 'DELETE' },
     );
   },
 
