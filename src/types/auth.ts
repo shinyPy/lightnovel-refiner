@@ -5,6 +5,8 @@ export interface User {
   role: string;
   tier: string;
   is_active: boolean;
+  is_verified?: boolean;
+  extra?: Record<string, unknown>;
 }
 
 export interface LoginResponse {

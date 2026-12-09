@@ -10,6 +10,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { api } from '@/api';
+import { useAppOutletContext } from '@/components/Layout';
 import { GlossaryDrawer } from '@/features/glossary/components/GlossaryDrawer';
 import { AddToLibraryModal } from '@/features/libraries/components/AddToLibraryModal';
 import { AiSettingsModal } from '@/features/settings/components/AiSettingsModal';
@@ -36,10 +37,26 @@ export function NovelView({
   onOpenMergedChapter,
   onNotify,
 }: NovelViewProps) {
+  const { setNovelAiOverride } = useAppOutletContext();
   const detail = useNovelDetail({ novelId, onNotify });
   const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
   const [addToLibraryOpen, setAddToLibraryOpen] = useState(false);
   const [hasCustomAiSettings, setHasCustomAiSettings] = useState(false);
+
+  useEffect(() => {
+    setNovelAiOverride({
+      novelId,
+      novelTitle: detail.novel?.title,
+      hasOverride: hasCustomAiSettings,
+      onSaved: () => {
+        api
+          .getNovelParaphraseSettings(novelId)
+          .then((res) => setHasCustomAiSettings(Boolean(res.has_override)))
+          .catch(() => {});
+      },
+    });
+    return () => setNovelAiOverride(null);
+  }, [novelId, detail.novel?.title, hasCustomAiSettings, setNovelAiOverride]);
   const [activeTab, setActiveTab] = useState<NovelTab>('chapters');
 
   useEffect(() => {

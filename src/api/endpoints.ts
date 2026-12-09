@@ -2,6 +2,8 @@ import type {
   Artifact,
   Chapter,
   ChapterVersion,
+  ConfigSection,
+  ConfigUpdateRequest,
   ContinueReadingEntry,
   GlossaryMap,
   GlossaryTermOptionsResponse,
@@ -17,6 +19,7 @@ import type {
   Paginated,
   ParaphraseSettings,
   ParaphraseSettingsUpdate,
+  ProxyItem,
   ReadChapterResponse,
   ReadMergedChapterResponse,
   ReadingProgress,
@@ -42,6 +45,68 @@ export const api = {
 
   getMe(): Promise<User> {
     return request<User>('/auth/me');
+  },
+
+  updateMyName(name: string): Promise<boolean> {
+    return request<boolean>('/auth/me/name', {
+      method: 'PUT',
+      body: JSON.stringify({ name }),
+    });
+  },
+
+  updateMyPassword(oldPassword: string, newPassword: string): Promise<boolean> {
+    return request<boolean>('/auth/me/password', {
+      method: 'PUT',
+      body: JSON.stringify({
+        old_password: oldPassword,
+        new_password: newPassword,
+      }),
+    });
+  },
+
+  updateNotificationSettings(
+    emailAlerts: Record<number, number | boolean>,
+  ): Promise<boolean> {
+    return request<boolean>('/settings/notifications', {
+      method: 'PUT',
+      body: JSON.stringify({ email_alerts: emailAlerts }),
+    });
+  },
+
+  // Admin Settings & Runner
+  getRunnerStatus(): Promise<boolean> {
+    return request<boolean>('/admin/runner/status');
+  },
+
+  startRunner(): Promise<boolean> {
+    return request<boolean>('/admin/runner/start', { method: 'POST' });
+  },
+
+  stopRunner(): Promise<boolean> {
+    return request<boolean>('/admin/runner/stop', { method: 'POST' });
+  },
+
+  updateCrawlerSources(): Promise<number> {
+    return request<number>('/admin/update-sources', { method: 'POST' });
+  },
+
+  softRestartServer(): Promise<void> {
+    return request<void>('/admin/soft-restart', { method: 'POST' });
+  },
+
+  listServerConfigs(): Promise<ConfigSection[]> {
+    return request<ConfigSection[]>('/admin/configs');
+  },
+
+  patchServerConfigs(updates: ConfigUpdateRequest[]): Promise<void> {
+    return request<void>('/admin/configs', {
+      method: 'PATCH',
+      body: JSON.stringify(updates),
+    });
+  },
+
+  listProxies(): Promise<ProxyItem[]> {
+    return request<ProxyItem[]>('/admin/proxies');
   },
 
   // Novels & Chapters

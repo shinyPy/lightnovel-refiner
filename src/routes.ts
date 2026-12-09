@@ -5,6 +5,7 @@ export const ROUTE_PATTERNS = {
   LIBRARY_DETAIL: '/libraries/:libraryId',
   REQUESTS: '/requests',
   SOURCES: '/sources',
+  SETTINGS: '/settings',
   NOVEL: '/novels/:novelId',
   CHAPTER: '/chapters/:chapterId',
   MERGED_CHAPTER: '/merged-chapters/:mergedId',
@@ -18,6 +19,7 @@ export const ROUTES = {
     `/libraries/${encodeURIComponent(libraryId)}`,
   requests: () => '/requests' as const,
   sources: () => '/sources' as const,
+  settings: () => '/settings' as const,
   novel: (novelId: string) => `/novels/${encodeURIComponent(novelId)}`,
   chapter: (chapterId: string) => `/chapters/${encodeURIComponent(chapterId)}`,
   mergedChapter: (mergedId: string) =>

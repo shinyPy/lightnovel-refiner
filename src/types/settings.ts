@@ -46,3 +46,39 @@ export interface SourceCookieStatus {
   has_cookie: boolean;
   cookie_names: string[];
 }
+
+export interface ConfigProperty {
+  key: string;
+  display_name: string;
+  description: string;
+  value_kind: string;
+  value?: unknown;
+  sensitive: boolean;
+}
+
+export interface ConfigSection {
+  key: string;
+  display_name: string;
+  description: string;
+  properties: ConfigProperty[];
+}
+
+export interface ConfigUpdateRequest {
+  section: string;
+  key: string;
+  value: unknown;
+}
+
+export interface ProxyItem {
+  id: string;
+  url: string;
+  kind: string;
+  label: string;
+  enabled: boolean;
+  api_url: string;
+  has_token: boolean;
+  clears_reputation: boolean;
+  retired: boolean;
+  returns_in: number;
+  origins: number;
+}

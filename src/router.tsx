@@ -8,6 +8,7 @@ const LibrariesPage = lazy(() => import('@/pages/LibrariesPage'));
 const LibraryDetailPage = lazy(() => import('@/pages/LibraryDetailPage'));
 const RequestsPage = lazy(() => import('@/pages/RequestsPage'));
 const SourcesPage = lazy(() => import('@/pages/SourcesPage'));
+const SettingsPage = lazy(() => import('@/pages/SettingsPage'));
 const NovelPage = lazy(() => import('@/pages/NovelPage'));
 const ReaderPage = lazy(() => import('@/pages/ReaderPage'));
 const MergedReaderPage = lazy(() => import('@/pages/MergedReaderPage'));
@@ -37,6 +38,10 @@ export const router = createBrowserRouter([
       {
         path: 'sources',
         element: <SourcesPage />,
+      },
+      {
+        path: 'settings',
+        element: <SettingsPage />,
       },
       {
         path: 'novels/:novelId',

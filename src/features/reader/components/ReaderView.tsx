@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { ArrowUp } from 'lucide-react';
+import { useAppOutletContext } from '@/components/Layout';
 import { GlossaryDrawer } from '@/features/glossary/components/GlossaryDrawer';
 import { AiSettingsModal } from '@/features/settings/components/AiSettingsModal';
 import type { ReaderFont, ReaderTheme, ReaderWidth } from '@/types';
@@ -83,6 +84,7 @@ export function ReaderView({
     }
   }, [onOpenAiSettings]);
 
+  const { setNovelAiOverride } = useAppOutletContext();
   const reader = useReaderChapter({
     chapterId,
     isMerged,
@@ -92,6 +94,16 @@ export function ReaderView({
   });
 
   readerNovelIdRef.current = reader.data?.novel.id ?? null;
+
+  useEffect(() => {
+    const activeNovel = reader.data?.novel;
+    if (!activeNovel?.id) return;
+    setNovelAiOverride({
+      novelId: activeNovel.id,
+      novelTitle: activeNovel.title,
+    });
+    return () => setNovelAiOverride(null);
+  }, [reader.data?.novel?.id, reader.data?.novel?.title, setNovelAiOverride]);
 
   const term = useTermPopover({
     chapterId,

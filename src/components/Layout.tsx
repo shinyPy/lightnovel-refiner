@@ -9,9 +9,11 @@ import {
   Loader2,
   LogOut,
   Moon,
+  Settings,
   Sparkles,
   Sun,
 } from 'lucide-react';
+import { api } from '@/api';
 import { Toast } from '@/components/ui/Toast';
 import { LoginView } from '@/features/auth/components/LoginView';
 import { useAuth } from '@/features/auth/hooks/useAuth';
@@ -29,11 +31,20 @@ const THEME_META: Record<ReaderTheme, { label: string; next: ReaderTheme }> = {
   dark: { label: 'Dark theme', next: 'light' },
 };
 
+export interface NovelAiOverrideContext {
+  novelId: string;
+  novelTitle?: string;
+  hasOverride?: boolean;
+  onSaved?: () => void;
+}
+
 export interface AppOutletContext {
   user: User;
+  refreshUser: () => Promise<void>;
   theme: ReaderTheme;
   onChangeTheme: (theme: ReaderTheme) => void;
   onOpenAiSettings: () => void;
+  setNovelAiOverride: (ctx: NovelAiOverrideContext | null) => void;
   onNotify: (msg: string) => void;
 }
 
@@ -58,7 +69,9 @@ function ThemeIcon({ theme }: { theme: ReaderTheme }) {
 
 export function Layout() {
   const navigate = useNavigate();
-  const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
+  const [novelAiOverride, setNovelAiOverride] =
+    useState<NovelAiOverrideContext | null>(null);
+  const [novelAiModalOpen, setNovelAiModalOpen] = useState(false);
 
   const resetRoute = useCallback(
     () => navigate(ROUTES.novels(), { replace: true }),
@@ -67,6 +80,23 @@ export function Layout() {
   const { user, authChecked, setUser, logout } = useAuth(resetRoute);
   const { theme, setTheme } = useTheme();
   const { toast, notify } = useToast();
+
+  const refreshUser = useCallback(async () => {
+    try {
+      const fresh = await api.getMe();
+      setUser(fresh);
+    } catch {
+      // Non-fatal
+    }
+  }, [setUser]);
+
+  const handleOpenAiSettings = useCallback(() => {
+    if (novelAiOverride) {
+      setNovelAiModalOpen(true);
+    } else {
+      navigate(ROUTES.settings());
+    }
+  }, [novelAiOverride, navigate]);
 
   const cycleTheme = useCallback(() => {
     const idx = THEME_CYCLE.indexOf(theme);
@@ -91,9 +121,11 @@ export function Layout() {
 
   const outletContext: AppOutletContext = {
     user,
+    refreshUser,
     theme,
     onChangeTheme: setTheme,
-    onOpenAiSettings: () => setAiSettingsOpen(true),
+    onOpenAiSettings: handleOpenAiSettings,
+    setNovelAiOverride,
     onNotify: notify,
   };
 
@@ -104,6 +136,7 @@ export function Layout() {
     { to: ROUTES.libraries(), label: 'Libraries', icon: Library, end: false },
     { to: ROUTES.requests(), label: 'Requests', icon: Activity, end: false },
     { to: ROUTES.sources(), label: 'Sources', icon: Globe, end: false },
+    { to: ROUTES.settings(), label: 'Settings', icon: Settings, end: false },
   ];
 
   return (
@@ -128,6 +161,23 @@ export function Layout() {
                 <span>{label}</span>
               </NavLink>
             ))}
+            {novelAiOverride && (
+              <button
+                type="button"
+                className="nav-link nav-link-btn"
+                onClick={() => setNovelAiModalOpen(true)}
+                title={`Per-novel AI Editor override${novelAiOverride.novelTitle ? ` for ${novelAiOverride.novelTitle}` : ''}`}
+              >
+                <Sparkles
+                  size={14}
+                  style={novelAiOverride.hasOverride ? { color: 'var(--accent)' } : undefined}
+                />
+                <span>AI Override</span>
+                {novelAiOverride.hasOverride && (
+                  <span className="novel-status-dot" aria-label="Custom override active" />
+                )}
+              </button>
+            )}
           </nav>
         </div>
 
@@ -142,16 +192,30 @@ export function Layout() {
             <ThemeIcon theme={theme} />
           </button>
 
-          <button
-            type="button"
-            className="btn btn-sm"
-            onClick={() => setAiSettingsOpen(true)}
-            title="AI Light Novel Editor Settings"
-            aria-label="AI Editor Settings"
+          {novelAiOverride && (
+            <button
+              type="button"
+              className="btn btn-sm show-mobile-only"
+              onClick={() => setNovelAiModalOpen(true)}
+              title="Per-novel AI Editor override"
+              aria-label="Novel AI Override"
+            >
+              <Sparkles
+                size={14}
+                style={novelAiOverride.hasOverride ? { color: 'var(--accent)' } : undefined}
+              />
+            </button>
+          )}
+
+          <Link
+            to={ROUTES.settings()}
+            className="btn btn-sm topbar-icon-btn"
+            title="Settings"
+            aria-label="Settings"
           >
-            <Sparkles size={14} />
-            <span className="topbar-btn-label">AI Editor</span>
-          </button>
+            <Settings size={14} />
+            <span className="topbar-btn-label">Settings</span>
+          </Link>
 
           <span
             className="topbar-user hide-mobile"
@@ -195,10 +259,18 @@ export function Layout() {
         </Suspense>
       </main>
 
-      {aiSettingsOpen && (
+      {novelAiModalOpen && novelAiOverride && (
         <AiSettingsModal
-          onClose={() => setAiSettingsOpen(false)}
+          novelId={novelAiOverride.novelId}
+          novelTitle={novelAiOverride.novelTitle}
+          onClose={() => setNovelAiModalOpen(false)}
           onNotify={notify}
+          onSaved={(saved) => {
+            setNovelAiOverride((prev) =>
+              prev ? { ...prev, hasOverride: Boolean(saved.has_override) } : prev,
+            );
+            novelAiOverride.onSaved?.();
+          }}
         />
       )}
 
