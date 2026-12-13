@@ -2,20 +2,25 @@ import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react
 import { ArrowUp } from 'lucide-react';
 import { useAppOutletContext } from '@/components/Layout';
 import { GlossaryDrawer } from '@/features/glossary/components/GlossaryDrawer';
+import { AddToLibraryModal } from '@/features/libraries/components/AddToLibraryModal';
 import { AiSettingsModal } from '@/features/settings/components/AiSettingsModal';
 import type { ReaderFont, ReaderTheme, ReaderWidth } from '@/types';
 import {
   DEFAULT_FONT_SIZE,
   DEFAULT_LINE_HEIGHT,
   getStoredAutoPrepareNext,
+  getStoredFixMissingBrackets,
   getStoredFontFamily,
   getStoredFontSize,
+  getStoredFormatSystemPanels,
   getStoredLineHeight,
   getStoredReaderWidth,
   getStoredShowHighlights,
   setStoredAutoPrepareNext,
+  setStoredFixMissingBrackets,
   setStoredFontFamily,
   setStoredFontSize,
+  setStoredFormatSystemPanels,
   setStoredLineHeight,
   setStoredReaderWidth,
   setStoredShowHighlights,
@@ -24,6 +29,7 @@ import { useNextChapterPrefetch } from '../hooks/useNextChapterPrefetch';
 import { useReaderChapter } from '../hooks/useReaderChapter';
 import { useReadingProgress } from '../hooks/useReadingProgress';
 import { useTermPopover } from '../hooks/useTermPopover';
+import { ChapterContentsDrawer } from './ChapterContentsDrawer';
 import { ReaderContent } from './ReaderContent';
 import { ReaderHeaderBar } from './ReaderHeaderBar';
 import { ReaderToolbar } from './ReaderToolbar';
@@ -68,10 +74,18 @@ export function ReaderView({
   const [showHighlights, setShowHighlights] = useState<boolean>(() =>
     getStoredShowHighlights(),
   );
+  const [fixMissingBrackets, setFixMissingBrackets] = useState<boolean>(() =>
+    getStoredFixMissingBrackets(),
+  );
+  const [formatSystemPanels, setFormatSystemPanels] = useState<boolean>(() =>
+    getStoredFormatSystemPanels(),
+  );
   const [autoPrepareNext, setAutoPrepareNext] = useState<boolean>(() =>
     getStoredAutoPrepareNext(),
   );
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [contentsOpen, setContentsOpen] = useState(false);
+  const [libraryModalOpen, setLibraryModalOpen] = useState(false);
   const [novelAiSettingsOpen, setNovelAiSettingsOpen] = useState(false);
 
   const closePopoverRef = useRef<() => void>(() => {});
@@ -157,6 +171,8 @@ export function ReaderView({
 
   useEffect(() => {
     setToolbarOpen(false);
+    setContentsOpen(false);
+    setLibraryModalOpen(false);
     setBarVisible(true);
     setProgress(0);
     setShowScrollTop(false);
@@ -223,6 +239,16 @@ export function ReaderView({
     setStoredShowHighlights(enabled);
   }, []);
 
+  const handleToggleFixMissingBrackets = useCallback((enabled: boolean) => {
+    setFixMissingBrackets(enabled);
+    setStoredFixMissingBrackets(enabled);
+  }, []);
+
+  const handleToggleFormatSystemPanels = useCallback((enabled: boolean) => {
+    setFormatSystemPanels(enabled);
+    setStoredFormatSystemPanels(enabled);
+  }, []);
+
   const handleToggleAutoPrepareNext = useCallback((enabled: boolean) => {
     setAutoPrepareNext(enabled);
     setStoredAutoPrepareNext(enabled);
@@ -236,6 +262,10 @@ export function ReaderView({
           term.closePopover();
         } else if (toolbarOpen) {
           setToolbarOpen(false);
+        } else if (contentsOpen) {
+          setContentsOpen(false);
+        } else if (libraryModalOpen) {
+          setLibraryModalOpen(false);
         } else if (drawerOpen) {
           setDrawerOpen(false);
         } else if (novelAiSettingsOpen) {
@@ -245,7 +275,15 @@ export function ReaderView({
       }
 
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (drawerOpen || novelAiSettingsOpen || term.popover) return;
+      if (
+        drawerOpen ||
+        contentsOpen ||
+        libraryModalOpen ||
+        novelAiSettingsOpen ||
+        term.popover
+      ) {
+        return;
+      }
 
       const active = document.activeElement as HTMLElement | null;
       if (
@@ -285,8 +323,10 @@ export function ReaderView({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
+    contentsOpen,
     drawerOpen,
     handleToggleHighlights,
+    libraryModalOpen,
     novelAiSettingsOpen,
     onNavigateChapter,
     reader,
@@ -401,6 +441,8 @@ export function ReaderView({
         lineHeight={lineHeight}
         readerWidth={readerWidth}
         showHighlights={showHighlights}
+        fixMissingBrackets={fixMissingBrackets}
+        formatSystemPanels={formatSystemPanels}
         proseRef={term.proseRef}
         onRefetch={() => void reader.handleRefetch()}
         onContentClick={handleContentClick}
@@ -418,6 +460,8 @@ export function ReaderView({
         isParaphrasing={reader.isParaphrasing}
         isRefetching={reader.isRefetching}
         showHighlights={showHighlights}
+        fixMissingBrackets={fixMissingBrackets}
+        formatSystemPanels={formatSystemPanels}
         autoPrepareNext={autoPrepareNext}
         glossaryCount={glossaryCount}
         fontFamily={fontFamily}
@@ -427,11 +471,14 @@ export function ReaderView({
         theme={theme}
         onBackToNovel={onBackToNovel}
         onNavigateChapter={onNavigateChapter}
+        onOpenContents={() => setContentsOpen(true)}
+        onOpenAddToLibrary={() => setLibraryModalOpen(true)}
         onSwitchVersion={(v) => void reader.handleSwitchVersion(v)}
         onParaphrase={(force) => void reader.handleParaphrase(force)}
         onRefetch={() => void reader.handleRefetch()}
-        onOpenAiSettings={handleOpenNovelAiSettings}
         onToggleHighlights={handleToggleHighlights}
+        onToggleFixMissingBrackets={handleToggleFixMissingBrackets}
+        onToggleFormatSystemPanels={handleToggleFormatSystemPanels}
         onToggleAutoPrepareNext={handleToggleAutoPrepareNext}
         onOpenGlossary={() => setDrawerOpen(true)}
         onChangeFontFamily={handleChangeFontFamily}
@@ -484,6 +531,26 @@ export function ReaderView({
           onWtrLabLinkChanged={term.refreshChapter}
           onNotify={onNotify}
           onClose={() => setDrawerOpen(false)}
+        />
+      )}
+
+      {contentsOpen && reader.data && (
+        <ChapterContentsDrawer
+          novelId={reader.data.novel.id}
+          novelTitle={reader.data.novel.title}
+          currentChapterId={chapterId}
+          isMerged={isMerged}
+          onSelectChapter={onNavigateChapter}
+          onClose={() => setContentsOpen(false)}
+        />
+      )}
+
+      {libraryModalOpen && reader.data && (
+        <AddToLibraryModal
+          novelId={reader.data.novel.id}
+          novelTitle={reader.data.novel.title}
+          onNotify={onNotify}
+          onClose={() => setLibraryModalOpen(false)}
         />
       )}
 

@@ -5,8 +5,11 @@ import {
   ChevronLeft,
   ChevronRight,
   DownloadCloud,
+  FolderPlus,
   Languages,
+  List,
   Loader2,
+  MoreHorizontal,
   RefreshCw,
   SlidersHorizontal,
   Sparkles,
@@ -21,7 +24,7 @@ import type {
 } from '@/types';
 import { DEFAULT_FONT_SIZE, DEFAULT_LINE_HEIGHT } from '@/utils/storage';
 
-type ToolbarTab = 'display' | 'chapter';
+type ToolbarTab = 'read' | 'display' | 'settings' | 'more';
 
 interface ReaderToolbarProps {
   open: boolean;
@@ -31,6 +34,8 @@ interface ReaderToolbarProps {
   isParaphrasing: boolean;
   isRefetching: boolean;
   showHighlights: boolean;
+  fixMissingBrackets: boolean;
+  formatSystemPanels: boolean;
   autoPrepareNext: boolean;
   glossaryCount: number;
   fontFamily: ReaderFont;
@@ -40,11 +45,14 @@ interface ReaderToolbarProps {
   theme: ReaderTheme;
   onBackToNovel: (novelId: string) => void;
   onNavigateChapter: (chapterId: string) => void;
+  onOpenContents: () => void;
+  onOpenAddToLibrary: () => void;
   onSwitchVersion: (version: ChapterVersion) => void;
   onParaphrase: (force: boolean) => void;
   onRefetch: () => void;
-  onOpenAiSettings: () => void;
   onToggleHighlights: (enabled: boolean) => void;
+  onToggleFixMissingBrackets: (enabled: boolean) => void;
+  onToggleFormatSystemPanels: (enabled: boolean) => void;
   onToggleAutoPrepareNext: (enabled: boolean) => void;
   onOpenGlossary: () => void;
   onChangeFontFamily: (font: ReaderFont) => void;
@@ -89,6 +97,8 @@ export function ReaderToolbar({
   isParaphrasing,
   isRefetching,
   showHighlights,
+  fixMissingBrackets,
+  formatSystemPanels,
   autoPrepareNext,
   glossaryCount,
   fontFamily,
@@ -98,11 +108,14 @@ export function ReaderToolbar({
   theme,
   onBackToNovel,
   onNavigateChapter,
+  onOpenContents,
+  onOpenAddToLibrary,
   onSwitchVersion,
   onParaphrase,
   onRefetch,
-  onOpenAiSettings,
   onToggleHighlights,
+  onToggleFixMissingBrackets,
+  onToggleFormatSystemPanels,
   onToggleAutoPrepareNext,
   onOpenGlossary,
   onChangeFontFamily,
@@ -114,7 +127,7 @@ export function ReaderToolbar({
   onChangeTheme,
   onClose,
 }: ReaderToolbarProps) {
-  const [activeTab, setActiveTab] = useState<ToolbarTab>('display');
+  const [activeTab, setActiveTab] = useState<ToolbarTab>('read');
   const sheetRef = useRef<HTMLDivElement>(null);
 
   const isDefaultFontSize = fontSize === DEFAULT_FONT_SIZE;
@@ -150,7 +163,7 @@ export function ReaderToolbar({
         ref={sheetRef}
         className={`reader-sheet ${open ? 'is-open' : ''}`}
         role="dialog"
-        aria-label="Reader settings"
+        aria-label="Reader toolbar"
         aria-hidden={!open}
         onClick={(e) => e.stopPropagation()}
       >
@@ -159,7 +172,18 @@ export function ReaderToolbar({
         </div>
 
         <div className="reader-sheet-header">
-          <div className="reader-sheet-tabbar" role="tablist" aria-label="Reader settings sections">
+          <div className="reader-sheet-tabbar" role="tablist" aria-label="Reader toolbar sections">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'read'}
+              className={`reader-sheet-tabbtn ${activeTab === 'read' ? 'is-active' : ''}`}
+              onClick={() => setActiveTab('read')}
+            >
+              <BookOpen size={15} />
+              <span>Read</span>
+            </button>
+
             <button
               type="button"
               role="tab"
@@ -176,12 +200,23 @@ export function ReaderToolbar({
             <button
               type="button"
               role="tab"
-              aria-selected={activeTab === 'chapter'}
-              className={`reader-sheet-tabbtn ${activeTab === 'chapter' ? 'is-active' : ''}`}
-              onClick={() => setActiveTab('chapter')}
+              aria-selected={activeTab === 'settings'}
+              className={`reader-sheet-tabbtn ${activeTab === 'settings' ? 'is-active' : ''}`}
+              onClick={() => setActiveTab('settings')}
             >
-              <BookOpen size={15} />
-              <span>Chapter & AI</span>
+              <SlidersHorizontal size={15} />
+              <span>Settings</span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'more'}
+              className={`reader-sheet-tabbtn ${activeTab === 'more' ? 'is-active' : ''}`}
+              onClick={() => setActiveTab('more')}
+            >
+              <MoreHorizontal size={15} />
+              <span>More</span>
             </button>
           </div>
 
@@ -189,7 +224,7 @@ export function ReaderToolbar({
             type="button"
             className="reader-icon-btn"
             onClick={onClose}
-            aria-label="Close reader settings"
+            aria-label="Close reader toolbar"
             title="Close (Esc)"
           >
             <X size={16} />
@@ -197,6 +232,113 @@ export function ReaderToolbar({
         </div>
 
         <div className="reader-sheet-panel">
+          {activeTab === 'read' && (
+            <div className="reader-sheet-content">
+              {data && (
+                <div className="reader-sheet-meta">
+                  <div className="reader-sheet-meta-title">{data.novel.title}</div>
+                  <div className="muted" style={{ fontSize: 12.5 }}>
+                    Chapter {data.chapter.serial}
+                    {data.word_count ? ` · ${data.word_count.toLocaleString()} words` : ''}
+                    {data.is_paraphrased ? ' · AI Paraphrased' : ' · Original'}
+                  </div>
+                </div>
+              )}
+
+              <div className="reader-sheet-section">
+                <div className="reader-sheet-label">Chapters</div>
+                <div className="reader-seg-group">
+                  <button
+                    type="button"
+                    className="reader-seg-btn"
+                    disabled={!data?.previous_id}
+                    onClick={() => {
+                      if (data?.previous_id) {
+                        onClose();
+                        onNavigateChapter(data.previous_id);
+                      }
+                    }}
+                  >
+                    <ChevronLeft size={15} />
+                    Prev
+                  </button>
+                  <div className="reader-seg-btn is-active is-static">
+                    {data ? `Ch. ${data.chapter.serial}` : '—'}
+                  </div>
+                  <button
+                    type="button"
+                    className="reader-seg-btn"
+                    disabled={!data?.next_id}
+                    onClick={() => {
+                      if (data?.next_id) {
+                        onClose();
+                        onNavigateChapter(data.next_id);
+                      }
+                    }}
+                  >
+                    Next
+                    <ChevronRight size={15} />
+                  </button>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                className="reader-sheet-full-btn"
+                disabled={!data?.novel.id}
+                onClick={() => {
+                  onClose();
+                  onOpenContents();
+                }}
+              >
+                <List size={15} />
+                <span>Contents</span>
+              </button>
+
+              <button
+                type="button"
+                className="reader-sheet-full-btn"
+                disabled={!data}
+                onClick={() => {
+                  onClose();
+                  onOpenGlossary();
+                }}
+              >
+                <Languages size={15} />
+                <span>Edit Glossary / Terms ({glossaryCount})</span>
+              </button>
+
+              <button
+                type="button"
+                className="reader-sheet-full-btn"
+                disabled={!data?.novel.id}
+                onClick={() => {
+                  onClose();
+                  onOpenAddToLibrary();
+                }}
+              >
+                <FolderPlus size={15} />
+                <span>Add to Library</span>
+              </button>
+
+              {data && (
+                <button
+                  type="button"
+                  className="reader-sheet-full-btn"
+                  onClick={() => {
+                    onClose();
+                    onBackToNovel(data.novel.id);
+                  }}
+                >
+                  <ArrowLeft size={15} />
+                  <span className="reader-sheet-ellipsis">
+                    Back to {data.novel.title}
+                  </span>
+                </button>
+              )}
+            </div>
+          )}
+
           {activeTab === 'display' && (
             <div className="reader-sheet-content">
               <div className="reader-sheet-section">
@@ -338,65 +480,54 @@ export function ReaderToolbar({
                 </div>
               </div>
 
-              <div className="reader-shortcuts-hint hide-mobile">
-                Shortcuts: <kbd>←</kbd> <kbd>→</kbd> chapters · <kbd>S</kbd> settings ·{' '}
-                <kbd>G</kbd> glossary · <kbd>H</kbd> highlights · <kbd>V</kbd> version
+              <div className="reader-sheet-grid-2">
+                <div className="reader-sheet-section">
+                  <div className="reader-sheet-label">Fix Brackets</div>
+                  <div className="reader-seg-group" role="group" aria-label="Fix missing brackets">
+                    <button
+                      type="button"
+                      className={`reader-seg-btn ${fixMissingBrackets ? 'is-active' : ''}`}
+                      onClick={() => onToggleFixMissingBrackets(true)}
+                    >
+                      On
+                    </button>
+                    <button
+                      type="button"
+                      className={`reader-seg-btn ${!fixMissingBrackets ? 'is-active' : ''}`}
+                      onClick={() => onToggleFixMissingBrackets(false)}
+                    >
+                      Off
+                    </button>
+                  </div>
+                </div>
+
+                <div className="reader-sheet-section">
+                  <div className="reader-sheet-label">System Panels</div>
+                  <div className="reader-seg-group" role="group" aria-label="Format brackets as system panels">
+                    <button
+                      type="button"
+                      className={`reader-seg-btn ${formatSystemPanels ? 'is-active' : ''}`}
+                      onClick={() => onToggleFormatSystemPanels(true)}
+                    >
+                      On
+                    </button>
+                    <button
+                      type="button"
+                      className={`reader-seg-btn ${!formatSystemPanels ? 'is-active' : ''}`}
+                      onClick={() => onToggleFormatSystemPanels(false)}
+                    >
+                      Off
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
           )}
 
-          {activeTab === 'chapter' && (
+          {activeTab === 'settings' && (
             <div className="reader-sheet-content">
-              {data && (
-                <div className="reader-sheet-meta">
-                  <div className="reader-sheet-meta-title">{data.novel.title}</div>
-                  <div className="muted" style={{ fontSize: 12.5 }}>
-                    Chapter {data.chapter.serial}
-                    {data.word_count ? ` · ${data.word_count.toLocaleString()} words` : ''}
-                    {data.is_paraphrased ? ' · AI Paraphrased' : ' · Original'}
-                  </div>
-                </div>
-              )}
-
               <div className="reader-sheet-section">
-                <div className="reader-sheet-label">Navigate</div>
-                <div className="reader-seg-group">
-                  <button
-                    type="button"
-                    className="reader-seg-btn"
-                    disabled={!data?.previous_id}
-                    onClick={() => {
-                      if (data?.previous_id) {
-                        onClose();
-                        onNavigateChapter(data.previous_id);
-                      }
-                    }}
-                  >
-                    <ChevronLeft size={15} />
-                    Prev
-                  </button>
-                  <div className="reader-seg-btn is-active is-static">
-                    {data ? `Ch. ${data.chapter.serial}` : '—'}
-                  </div>
-                  <button
-                    type="button"
-                    className="reader-seg-btn"
-                    disabled={!data?.next_id}
-                    onClick={() => {
-                      if (data?.next_id) {
-                        onClose();
-                        onNavigateChapter(data.next_id);
-                      }
-                    }}
-                  >
-                    Next
-                    <ChevronRight size={15} />
-                  </button>
-                </div>
-              </div>
-
-              <div className="reader-sheet-section">
-                <div className="reader-sheet-label">Version</div>
+                <div className="reader-sheet-label">Chapter Version</div>
                 <div className="reader-seg-group" role="group" aria-label="Chapter version">
                   <button
                     type="button"
@@ -444,6 +575,26 @@ export function ReaderToolbar({
                 </div>
               </div>
 
+              <div className="reader-sheet-section">
+                <div className="reader-sheet-label">Glossary</div>
+                <button
+                  type="button"
+                  className="reader-sheet-full-btn"
+                  disabled={!data}
+                  onClick={() => {
+                    onClose();
+                    onOpenGlossary();
+                  }}
+                >
+                  <Languages size={15} />
+                  <span>Glossary ({glossaryCount})</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'more' && (
+            <div className="reader-sheet-content">
               <button
                 type="button"
                 className="reader-sheet-full-btn is-primary"
@@ -466,32 +617,6 @@ export function ReaderToolbar({
                 </span>
               </button>
 
-              <div className="reader-sheet-actions-grid">
-                <button
-                  type="button"
-                  className="reader-sheet-full-btn"
-                  onClick={() => {
-                    onClose();
-                    onOpenGlossary();
-                  }}
-                >
-                  <Languages size={15} />
-                  <span>Glossary ({glossaryCount})</span>
-                </button>
-
-                <button
-                  type="button"
-                  className="reader-sheet-full-btn"
-                  onClick={() => {
-                    onClose();
-                    onOpenAiSettings();
-                  }}
-                >
-                  <SlidersHorizontal size={15} />
-                  <span>AI Settings</span>
-                </button>
-              </div>
-
               {!isMerged && (
                 <button
                   type="button"
@@ -510,21 +635,10 @@ export function ReaderToolbar({
                 </button>
               )}
 
-              {data && (
-                <button
-                  type="button"
-                  className="reader-sheet-full-btn"
-                  onClick={() => {
-                    onClose();
-                    onBackToNovel(data.novel.id);
-                  }}
-                >
-                  <ArrowLeft size={15} />
-                  <span className="reader-sheet-ellipsis">
-                    Back to {data.novel.title}
-                  </span>
-                </button>
-              )}
+              <div className="reader-shortcuts-hint hide-mobile">
+                Shortcuts: <kbd>←</kbd> <kbd>→</kbd> chapters · <kbd>S</kbd> toolbar ·{' '}
+                <kbd>G</kbd> glossary · <kbd>H</kbd> highlights · <kbd>V</kbd> version
+              </div>
             </div>
           )}
         </div>

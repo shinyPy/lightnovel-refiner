@@ -9,9 +9,6 @@ export default function NotFoundPage() {
         className="card stack"
         style={{ maxWidth: 460, margin: '0 auto', alignItems: 'center', textAlign: 'center', padding: 32 }}
       >
-        <div className="brand-badge" style={{ width: 44, height: 44, borderRadius: 12 }}>
-          <BookX size={22} />
-        </div>
         <h1 style={{ margin: 0, fontSize: 22 }}>Page Not Found</h1>
         <p className="muted" style={{ margin: 0 }}>
           The page you are looking for does not exist or may have been moved.

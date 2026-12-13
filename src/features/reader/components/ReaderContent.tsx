@@ -14,6 +14,7 @@ import type {
   ReaderFont,
   ReaderWidth,
 } from '@/types';
+import { formatBrackets } from '../utils/formatBrackets';
 import { formatMarkdownTraces } from '../utils/formatMarkdownTraces';
 
 const FONT_STACKS: Record<ReaderFont, string> = {
@@ -36,6 +37,8 @@ interface ReaderContentProps {
   lineHeight: number;
   readerWidth: ReaderWidth;
   showHighlights: boolean;
+  fixMissingBrackets: boolean;
+  formatSystemPanels: boolean;
   proseRef: RefObject<HTMLDivElement | null>;
   onRefetch: () => void;
   onContentClick: (e: MouseEvent<HTMLElement>) => void;
@@ -81,6 +84,8 @@ export function ReaderContent({
   lineHeight,
   readerWidth,
   showHighlights,
+  fixMissingBrackets,
+  formatSystemPanels,
   proseRef,
   onRefetch,
   onContentClick,
@@ -95,10 +100,18 @@ export function ReaderContent({
     : null;
   const renderedContent = useMemo(() => {
     if (!data?.content) return '';
-    return activeVersion === 'paraphrased'
-      ? formatMarkdownTraces(data.content)
-      : data.content;
-  }, [data?.content, activeVersion]);
+    let html =
+      activeVersion === 'paraphrased'
+        ? formatMarkdownTraces(data.content)
+        : data.content;
+    if (fixMissingBrackets || formatSystemPanels) {
+      html = formatBrackets(html, {
+        fixMissingBrackets,
+        formatSystemPanels,
+      });
+    }
+    return html;
+  }, [data?.content, activeVersion, fixMissingBrackets, formatSystemPanels]);
 
   return (
     <article

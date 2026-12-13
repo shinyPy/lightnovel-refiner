@@ -12,6 +12,8 @@ const STORAGE_KEYS = {
   FONT_FAMILY: 'lncrawl_ui_font_family',
   LINE_HEIGHT: 'lncrawl_ui_line_height',
   SHOW_HIGHLIGHTS: 'lncrawl_ui_show_highlights',
+  FIX_MISSING_BRACKETS: 'lncrawl_ui_fix_missing_brackets',
+  FORMAT_SYSTEM_PANELS: 'lncrawl_ui_format_system_panels',
   AUTO_PREPARE_NEXT: 'lncrawl_ui_auto_prepare_next',
   READER_WIDTH: 'lncrawl_ui_reader_width',
   LIBRARY_VIEW: 'lncrawl_ui_library_view',
@@ -91,6 +93,28 @@ export function getStoredShowHighlights(fallback = true): boolean {
 
 export function setStoredShowHighlights(show: boolean): void {
   localStorage.setItem(STORAGE_KEYS.SHOW_HIGHLIGHTS, String(show));
+}
+
+export function getStoredFixMissingBrackets(fallback = true): boolean {
+  const saved = localStorage.getItem(STORAGE_KEYS.FIX_MISSING_BRACKETS);
+  if (saved === 'true') return true;
+  if (saved === 'false') return false;
+  return fallback;
+}
+
+export function setStoredFixMissingBrackets(enabled: boolean): void {
+  localStorage.setItem(STORAGE_KEYS.FIX_MISSING_BRACKETS, String(enabled));
+}
+
+export function getStoredFormatSystemPanels(fallback = true): boolean {
+  const saved = localStorage.getItem(STORAGE_KEYS.FORMAT_SYSTEM_PANELS);
+  if (saved === 'true') return true;
+  if (saved === 'false') return false;
+  return fallback;
+}
+
+export function setStoredFormatSystemPanels(enabled: boolean): void {
+  localStorage.setItem(STORAGE_KEYS.FORMAT_SYSTEM_PANELS, String(enabled));
 }
 
 export function getStoredAutoPrepareNext(fallback = true): boolean {
