@@ -7,17 +7,20 @@ import type { ReaderFont, ReaderTheme, ReaderWidth } from '@/types';
 import {
   DEFAULT_FONT_SIZE,
   DEFAULT_LINE_HEIGHT,
+  getStoredAutoPrepareNext,
   getStoredFontFamily,
   getStoredFontSize,
   getStoredLineHeight,
   getStoredReaderWidth,
   getStoredShowHighlights,
+  setStoredAutoPrepareNext,
   setStoredFontFamily,
   setStoredFontSize,
   setStoredLineHeight,
   setStoredReaderWidth,
   setStoredShowHighlights,
 } from '@/utils/storage';
+import { useNextChapterPrefetch } from '../hooks/useNextChapterPrefetch';
 import { useReaderChapter } from '../hooks/useReaderChapter';
 import { useReadingProgress } from '../hooks/useReadingProgress';
 import { useTermPopover } from '../hooks/useTermPopover';
@@ -64,6 +67,9 @@ export function ReaderView({
   );
   const [showHighlights, setShowHighlights] = useState<boolean>(() =>
     getStoredShowHighlights(),
+  );
+  const [autoPrepareNext, setAutoPrepareNext] = useState<boolean>(() =>
+    getStoredAutoPrepareNext(),
   );
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [novelAiSettingsOpen, setNovelAiSettingsOpen] = useState(false);
@@ -140,6 +146,15 @@ export function ReaderView({
     onSyncScrollUi: syncScrollIndicators,
   });
 
+  const nextPrefetch = useNextChapterPrefetch({
+    enabled: autoPrepareNext,
+    isMerged,
+    currentChapterId: chapterId,
+    nextChapterId: reader.data?.next_id,
+    hasContent: Boolean(reader.data?.content),
+    progress,
+  });
+
   useEffect(() => {
     setToolbarOpen(false);
     setBarVisible(true);
@@ -206,6 +221,11 @@ export function ReaderView({
   const handleToggleHighlights = useCallback((enabled: boolean) => {
     setShowHighlights(enabled);
     setStoredShowHighlights(enabled);
+  }, []);
+
+  const handleToggleAutoPrepareNext = useCallback((enabled: boolean) => {
+    setAutoPrepareNext(enabled);
+    setStoredAutoPrepareNext(enabled);
   }, []);
 
   // Desktop keyboard shortcuts
@@ -375,6 +395,7 @@ export function ReaderView({
         error={reader.error}
         isRefetching={reader.isRefetching}
         activeVersion={reader.activeVersion}
+        nextPrefetchStatus={nextPrefetch.status}
         fontFamily={fontFamily}
         fontSize={fontSize}
         lineHeight={lineHeight}
@@ -397,6 +418,7 @@ export function ReaderView({
         isParaphrasing={reader.isParaphrasing}
         isRefetching={reader.isRefetching}
         showHighlights={showHighlights}
+        autoPrepareNext={autoPrepareNext}
         glossaryCount={glossaryCount}
         fontFamily={fontFamily}
         fontSize={fontSize}
@@ -410,6 +432,7 @@ export function ReaderView({
         onRefetch={() => void reader.handleRefetch()}
         onOpenAiSettings={handleOpenNovelAiSettings}
         onToggleHighlights={handleToggleHighlights}
+        onToggleAutoPrepareNext={handleToggleAutoPrepareNext}
         onOpenGlossary={() => setDrawerOpen(true)}
         onChangeFontFamily={handleChangeFontFamily}
         onUpdateFontSize={updateFontSize}

@@ -19,6 +19,7 @@ import type {
   Paginated,
   ParaphraseSettings,
   ParaphraseSettingsUpdate,
+  PrepareChapterResponse,
   ProxyItem,
   ReadChapterResponse,
   ReadMergedChapterResponse,
@@ -207,6 +208,17 @@ export const api = {
     );
   },
 
+  prepareMergedChapter(
+    mergedId: string,
+    paraphrase = true,
+  ): Promise<PrepareChapterResponse> {
+    const params = new URLSearchParams({ paraphrase: String(paraphrase) });
+    return request<PrepareChapterResponse>(
+      `/chapter/merged/${encodeURIComponent(mergedId)}/prepare?${params.toString()}`,
+      { method: 'POST' },
+    );
+  },
+
   getNovelArtifacts(novelId: string): Promise<Artifact[]> {
     return request<Artifact[]>(`/novel/${encodeURIComponent(novelId)}/artifacts`);
   },
@@ -326,6 +338,17 @@ export const api = {
     const params = new URLSearchParams({ force: String(force) });
     return request<Job>(
       `/chapter/${encodeURIComponent(chapterId)}/paraphrase?${params.toString()}`,
+      { method: 'POST' },
+    );
+  },
+
+  prepareChapter(
+    chapterId: string,
+    paraphrase = true,
+  ): Promise<PrepareChapterResponse> {
+    const params = new URLSearchParams({ paraphrase: String(paraphrase) });
+    return request<PrepareChapterResponse>(
+      `/chapter/${encodeURIComponent(chapterId)}/prepare?${params.toString()}`,
       { method: 'POST' },
     );
   },

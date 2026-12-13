@@ -1495,6 +1495,17 @@ select:focus-visible {
   min-width: 120px;
 }
 
+.reader-next-status-icon {
+  opacity: 0.9;
+  flex-shrink: 0;
+}
+
+.reader-sheet-hint {
+  font-size: 11.5px;
+  line-height: 1.4;
+  margin-top: 2px;
+}
+
 .reader-nav-novel-btn {
   flex-shrink: 0;
 }

@@ -46,6 +46,22 @@ export interface ReadChapterResponse {
 
 export type ChapterVersion = 'original' | 'paraphrased';
 
+export interface PrepareChapterResponse {
+  chapter_id: string;
+  is_available: boolean;
+  has_paraphrased: boolean;
+  fetch_job?: Job | null;
+  paraphrase_job?: Job | null;
+  paraphrase_skipped_reason?: string | null;
+}
+
+export type NextChapterPrefetchStatus =
+  | 'idle'
+  | 'fetching'
+  | 'paraphrasing'
+  | 'ready'
+  | 'error';
+
 export interface MergedChapterSourceSpan {
   serial: number;
   start_para: number;

@@ -12,6 +12,7 @@ const STORAGE_KEYS = {
   FONT_FAMILY: 'lncrawl_ui_font_family',
   LINE_HEIGHT: 'lncrawl_ui_line_height',
   SHOW_HIGHLIGHTS: 'lncrawl_ui_show_highlights',
+  AUTO_PREPARE_NEXT: 'lncrawl_ui_auto_prepare_next',
   READER_WIDTH: 'lncrawl_ui_reader_width',
   LIBRARY_VIEW: 'lncrawl_ui_library_view',
   LIBRARY_SORT: 'lncrawl_ui_library_sort',
@@ -90,6 +91,17 @@ export function getStoredShowHighlights(fallback = true): boolean {
 
 export function setStoredShowHighlights(show: boolean): void {
   localStorage.setItem(STORAGE_KEYS.SHOW_HIGHLIGHTS, String(show));
+}
+
+export function getStoredAutoPrepareNext(fallback = true): boolean {
+  const saved = localStorage.getItem(STORAGE_KEYS.AUTO_PREPARE_NEXT);
+  if (saved === 'true') return true;
+  if (saved === 'false') return false;
+  return fallback;
+}
+
+export function setStoredAutoPrepareNext(enabled: boolean): void {
+  localStorage.setItem(STORAGE_KEYS.AUTO_PREPARE_NEXT, String(enabled));
 }
 
 export function getStoredReaderWidth(fallback: ReaderWidth = 'medium'): ReaderWidth {

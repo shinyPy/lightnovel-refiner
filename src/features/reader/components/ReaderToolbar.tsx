@@ -31,6 +31,7 @@ interface ReaderToolbarProps {
   isParaphrasing: boolean;
   isRefetching: boolean;
   showHighlights: boolean;
+  autoPrepareNext: boolean;
   glossaryCount: number;
   fontFamily: ReaderFont;
   fontSize: number;
@@ -44,6 +45,7 @@ interface ReaderToolbarProps {
   onRefetch: () => void;
   onOpenAiSettings: () => void;
   onToggleHighlights: (enabled: boolean) => void;
+  onToggleAutoPrepareNext: (enabled: boolean) => void;
   onOpenGlossary: () => void;
   onChangeFontFamily: (font: ReaderFont) => void;
   onUpdateFontSize: (delta: number) => void;
@@ -87,6 +89,7 @@ export function ReaderToolbar({
   isParaphrasing,
   isRefetching,
   showHighlights,
+  autoPrepareNext,
   glossaryCount,
   fontFamily,
   fontSize,
@@ -100,6 +103,7 @@ export function ReaderToolbar({
   onRefetch,
   onOpenAiSettings,
   onToggleHighlights,
+  onToggleAutoPrepareNext,
   onOpenGlossary,
   onChangeFontFamily,
   onUpdateFontSize,
@@ -414,6 +418,29 @@ export function ReaderToolbar({
                   >
                     Paraphrased
                   </button>
+                </div>
+              </div>
+
+              <div className="reader-sheet-section">
+                <div className="reader-sheet-label">Auto-Prepare Next</div>
+                <div className="reader-seg-group" role="group" aria-label="Auto-prepare next chapter">
+                  <button
+                    type="button"
+                    className={`reader-seg-btn ${autoPrepareNext ? 'is-active' : ''}`}
+                    onClick={() => onToggleAutoPrepareNext(true)}
+                  >
+                    On
+                  </button>
+                  <button
+                    type="button"
+                    className={`reader-seg-btn ${!autoPrepareNext ? 'is-active' : ''}`}
+                    onClick={() => onToggleAutoPrepareNext(false)}
+                  >
+                    Off
+                  </button>
+                </div>
+                <div className="reader-sheet-hint muted">
+                  Fetches &amp; paraphrases the next chapter while you read
                 </div>
               </div>
 

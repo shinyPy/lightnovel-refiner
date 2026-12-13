@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import type {
   ChapterVersion,
+  NextChapterPrefetchStatus,
   ReadChapterResponse,
   ReaderFont,
   ReaderWidth,
@@ -29,6 +30,7 @@ interface ReaderContentProps {
   error: string | null;
   isRefetching: boolean;
   activeVersion: ChapterVersion;
+  nextPrefetchStatus: NextChapterPrefetchStatus;
   fontFamily: ReaderFont;
   fontSize: number;
   lineHeight: number;
@@ -73,6 +75,7 @@ export function ReaderContent({
   error,
   isRefetching,
   activeVersion,
+  nextPrefetchStatus,
   fontFamily,
   fontSize,
   lineHeight,
@@ -224,7 +227,22 @@ export function ReaderContent({
               className="btn btn-primary reader-nav-btn"
               disabled={!data.next_id}
               onClick={() => data.next_id && onNavigateChapter(data.next_id)}
+              title={
+                nextPrefetchStatus === 'fetching'
+                  ? 'Fetching next chapter in background...'
+                  : nextPrefetchStatus === 'paraphrasing'
+                    ? 'Paraphrasing next chapter in background...'
+                    : nextPrefetchStatus === 'ready'
+                      ? 'Next chapter is ready'
+                      : undefined
+              }
             >
+              {nextPrefetchStatus === 'fetching' ||
+              nextPrefetchStatus === 'paraphrasing' ? (
+                <Loader2 size={13} className="spin reader-next-status-icon" />
+              ) : nextPrefetchStatus === 'ready' ? (
+                <Sparkles size={13} className="reader-next-status-icon" />
+              ) : null}
               <span>Next</span>
               <ChevronRight size={16} />
             </button>
