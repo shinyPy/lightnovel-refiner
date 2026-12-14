@@ -39,6 +39,7 @@ export interface ReadChapterResponse {
   language?: string | null;
   word_count?: number | null;
   translation_engine?: string | null;
+  is_localized?: boolean;
   has_paraphrased?: boolean;
   is_paraphrased?: boolean;
   paraphrase_job?: Job | null;
@@ -49,8 +50,12 @@ export type ChapterVersion = 'original' | 'paraphrased';
 export interface PrepareChapterResponse {
   chapter_id: string;
   is_available: boolean;
+  has_translation?: boolean;
+  is_localized?: boolean;
   has_paraphrased: boolean;
   fetch_job?: Job | null;
+  translate_job?: Job | null;
+  translate_skipped_reason?: string | null;
   paraphrase_job?: Job | null;
   paraphrase_skipped_reason?: string | null;
 }
@@ -58,6 +63,7 @@ export interface PrepareChapterResponse {
 export type NextChapterPrefetchStatus =
   | 'idle'
   | 'fetching'
+  | 'translating'
   | 'paraphrasing'
   | 'ready'
   | 'error';
@@ -115,9 +121,13 @@ export interface MergeChaptersPreviewResponse {
 export interface ReadMergedChapterResponse {
   novel: Novel;
   chapter: MergedChapter;
+  job?: Job | null;
   content?: string | null;
   next_id?: string | null;
   previous_id?: string | null;
+  language?: string | null;
+  translation_engine?: string | null;
+  is_localized?: boolean;
   word_count: number;
   has_paraphrased?: boolean;
   is_paraphrased?: boolean;
@@ -131,6 +141,7 @@ export interface ReadingProgress {
   chapter_serial?: number | null;
   chapter_title?: string | null;
   version: ChapterVersion;
+  language?: string | null;
   block_index: number;
   block_offset_ratio: number;
   scroll_percent: number;
@@ -143,6 +154,7 @@ export interface ReadingProgressUpdate {
   chapter_serial?: number | null;
   chapter_title?: string | null;
   version: ChapterVersion;
+  language?: string | null;
   block_index: number;
   block_offset_ratio: number;
   scroll_percent: number;

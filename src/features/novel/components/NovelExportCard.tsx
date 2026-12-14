@@ -1,15 +1,19 @@
 import { BookDown, Download, Loader2 } from 'lucide-react';
 import { staticUrl } from '@/api';
 import type { Artifact, Job } from '@/types';
+import { LANGUAGE_OPTIONS, getLanguageLabel } from '@/utils/languages';
 
 interface NovelExportCardProps {
   formats: string[];
   selectedFormat: string;
   useParaphrased: boolean;
+  exportLanguage: string | null;
+  availableLanguages: string[];
   exportJob: Job | null;
   artifacts: Artifact[];
   onFormatChange: (format: string) => void;
   onUseParaphrasedChange: (checked: boolean) => void;
+  onExportLanguageChange: (lang: string | null) => void;
   onExport: () => void;
 }
 
@@ -17,10 +21,13 @@ export function NovelExportCard({
   formats,
   selectedFormat,
   useParaphrased,
+  exportLanguage,
+  availableLanguages,
   exportJob,
   artifacts,
   onFormatChange,
   onUseParaphrasedChange,
+  onExportLanguageChange,
   onExport,
 }: NovelExportCardProps) {
   const isExporting = Boolean(exportJob && !exportJob.is_done);
@@ -53,6 +60,33 @@ export function NovelExportCard({
         />
         <span>Use AI-paraphrased chapters when available</span>
       </label>
+
+      <div className="stack" style={{ gap: 4 }}>
+        <label className="muted" htmlFor="export-lang-select" style={{ fontSize: 12 }}>
+          Export Language
+        </label>
+        <select
+          id="export-lang-select"
+          className="input"
+          aria-label="Export language"
+          value={exportLanguage ?? ''}
+          onChange={(e) => onExportLanguageChange(e.target.value || null)}
+          disabled={isExporting}
+        >
+          <option value="">Original Language</option>
+          {LANGUAGE_OPTIONS.map((opt) => (
+            <option key={opt.code} value={opt.code}>
+              {opt.label}
+              {availableLanguages.includes(opt.code) ? ' (translated)' : ''}
+            </option>
+          ))}
+        </select>
+        {exportLanguage && !availableLanguages.includes(exportLanguage) && (
+          <span className="muted" style={{ fontSize: 11.5 }}>
+            Chapters not yet translated into {getLanguageLabel(exportLanguage)} will fall back to original text.
+          </span>
+        )}
+      </div>
 
       <div className="export-controls">
         <select

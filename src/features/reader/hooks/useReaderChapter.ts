@@ -27,9 +27,13 @@ export function adaptMergedReadResponse(
       is_available: res.chapter.is_available,
       has_paraphrased: res.chapter.has_paraphrased,
     },
+    job: res.job ?? null,
     content: res.content,
     next_id: res.next_id,
     previous_id: res.previous_id,
+    language: res.language ?? null,
+    translation_engine: res.translation_engine ?? null,
+    is_localized: res.is_localized ?? false,
     word_count: res.word_count,
     has_paraphrased: res.has_paraphrased,
     is_paraphrased: res.is_paraphrased,
@@ -60,8 +64,18 @@ export function useReaderChapter({
       getLocalReadingProgressByChapter(chapterId, isMerged)?.version ??
       'paraphrased',
   );
+  const [activeLanguage, setActiveLanguage] = useState<string | null>(
+    () =>
+      getLocalReadingProgressByChapter(chapterId, isMerged)?.language ?? null,
+  );
+  const [toggleTargetLanguage, setToggleTargetLanguage] = useState<string>(
+    () =>
+      getLocalReadingProgressByChapter(chapterId, isMerged)?.language || 'en',
+  );
   const [paraphraseJob, setParaphraseJob] = useState<Job | null>(null);
   const [startingParaphrase, setStartingParaphrase] = useState(false);
+  const [translateJob, setTranslateJob] = useState<Job | null>(null);
+  const [startingTranslate, setStartingTranslate] = useState(false);
   const [refetchJob, setRefetchJob] = useState<Job | null>(null);
   const [startingRefetch, setStartingRefetch] = useState(false);
   const [glossary, setGlossary] = useState<GlossaryMap>({});
@@ -69,44 +83,86 @@ export function useReaderChapter({
   const preferredVersionRef = useRef(preferredVersion);
   preferredVersionRef.current = preferredVersion;
 
+  const activeLanguageRef = useRef(activeLanguage);
+  activeLanguageRef.current = activeLanguage;
+
+  // Sync default target language from translation settings when novel loads
+  useEffect(() => {
+    const novelId = data?.novel.id;
+    let cancelled = false;
+    const req = novelId
+      ? api.getNovelTranslationSettings(novelId)
+      : api.getTranslationSettings();
+    req
+      .then((res) => {
+        if (cancelled) return;
+        if (res.default_target_language && !activeLanguageRef.current) {
+          setToggleTargetLanguage(res.default_target_language);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [data?.novel.id]);
+
   const onChapterResetRef = useRef(onChapterReset);
   onChapterResetRef.current = onChapterReset;
 
-  const glossaryLang = data?.novel.language || 'en';
+  const glossaryLang = activeLanguage || data?.novel.language || 'en';
   const activeVersion: ChapterVersion = data?.is_paraphrased
     ? 'paraphrased'
     : 'original';
   const isParaphrasing = Boolean(
     startingParaphrase || (paraphraseJob && !paraphraseJob.is_done),
   );
+  const isTranslating = Boolean(
+    startingTranslate ||
+      (translateJob && !translateJob.is_done) ||
+      (activeLanguage && data?.job && !data.job.is_done && !data.content),
+  );
   const isRefetching = Boolean(
     startingRefetch || (refetchJob && !refetchJob.is_done),
   );
 
   const fetchRead = useCallback(
-    async (autoFetch: boolean, version?: ChapterVersion): Promise<ReadChapterResponse> => {
+    async (
+      autoFetch: boolean,
+      version?: ChapterVersion,
+      language?: string | null,
+    ): Promise<ReadChapterResponse> => {
+      const lang = language === undefined ? activeLanguageRef.current : language;
       if (isMerged) {
-        const res = await api.readMergedChapter(chapterId, version);
+        const res = await api.readMergedChapter(chapterId, version, lang, autoFetch);
         return adaptMergedReadResponse(res);
       }
-      return api.readChapter(chapterId, autoFetch, version);
+      return api.readChapter(chapterId, autoFetch, version, lang);
     },
     [chapterId, isMerged],
   );
 
   const loadChapter = useCallback(
-    async (versionOverride?: ChapterVersion) => {
+    async (
+      versionOverride?: ChapterVersion,
+      languageOverride?: string | null,
+    ) => {
       const requestedVersion = versionOverride ?? preferredVersionRef.current;
+      const requestedLang =
+        languageOverride === undefined
+          ? activeLanguageRef.current
+          : languageOverride;
       setLoading(true);
       setError(null);
       onChapterResetRef.current();
       try {
-        const res = await fetchRead(true, requestedVersion);
+        const res = await fetchRead(true, requestedVersion, requestedLang);
         setData(res);
         setParaphraseJob(res.paraphrase_job ?? null);
         if (res.novel.id) {
           const gl = await api.getNovelGlossaries(res.novel.id);
-          setGlossary(resolveGlossaryForLanguage(gl, res.novel.language));
+          setGlossary(
+            resolveGlossaryForLanguage(gl, requestedLang || res.novel.language),
+          );
         }
       } catch (err) {
         setError(getErrorMessage(err, 'Failed to load chapter'));
@@ -118,15 +174,21 @@ export function useReaderChapter({
   );
 
   useEffect(() => {
-    const localVersion =
-      getLocalReadingProgressByChapter(chapterId, isMerged)?.version;
+    const localProgress = getLocalReadingProgressByChapter(chapterId, isMerged);
+    const localVersion = localProgress?.version;
     if (localVersion && localVersion !== preferredVersionRef.current) {
       setPreferredVersion(localVersion);
       preferredVersionRef.current = localVersion;
     }
+    const localLang = localProgress?.language ?? activeLanguageRef.current;
+    if (localLang !== activeLanguageRef.current) {
+      setActiveLanguage(localLang);
+      activeLanguageRef.current = localLang;
+    }
     setParaphraseJob(null);
+    setTranslateJob(null);
     setRefetchJob(null);
-    void loadChapter(localVersion);
+    void loadChapter(localVersion, localLang);
   }, [chapterId, isMerged, loadChapter]);
 
   // Poll active refetch background job
@@ -139,7 +201,9 @@ export function useReaderChapter({
         return;
       }
       setPreferredVersion('original');
-      const refreshed = await api.readChapter(chapterId, false, 'original');
+      setActiveLanguage(null);
+      activeLanguageRef.current = null;
+      const refreshed = await api.readChapter(chapterId, false, 'original', null);
       setData(refreshed);
       setRefetchJob(null);
       if (refreshed.novel.id) {
@@ -147,6 +211,34 @@ export function useReaderChapter({
         setGlossary(resolveGlossaryForLanguage(gl, refreshed.novel.language));
       }
       onNotify('Chapter refetched from source!');
+    },
+  });
+
+  // Poll active translation background job
+  useJobPoller({
+    job: translateJob,
+    onUpdate: setTranslateJob,
+    onComplete: async (updated) => {
+      if (updated.error) {
+        onNotify(`Translation failed: ${updated.error}`);
+        setTranslateJob(null);
+        return;
+      }
+      const lang = activeLanguageRef.current;
+      const refreshed = await fetchRead(false, 'original', lang);
+      setData(refreshed);
+      setTranslateJob(null);
+      if (refreshed.novel.id) {
+        const gl = await api.getNovelGlossaries(refreshed.novel.id);
+        setGlossary(
+          resolveGlossaryForLanguage(gl, lang || refreshed.novel.language),
+        );
+      }
+      onNotify(
+        refreshed.is_localized
+          ? 'Chapter translated & localized!'
+          : 'Chapter translated!',
+      );
     },
   });
 
@@ -160,20 +252,28 @@ export function useReaderChapter({
         return;
       }
       setPreferredVersion('paraphrased');
-      const refreshed = await fetchRead(false, 'paraphrased');
+      const refreshed = await fetchRead(
+        false,
+        'paraphrased',
+        activeLanguageRef.current,
+      );
       setData(refreshed);
       setParaphraseJob(null);
       onNotify('Chapter paraphrased and glossary links preserved!');
     },
   });
 
-  // Poll auto-fetch job for uncached chapter
+  // Poll auto-fetch or auto-translate job for uncached chapter
   useJobPoller({
     job: data?.job,
     enabled: Boolean(data?.job && !data.job.is_done && !data.content),
     onComplete: (job) => {
       if (job.error) {
-        setError(`Fetch failed: ${job.error}`);
+        setError(
+          activeLanguageRef.current
+            ? `Translation failed: ${job.error}`
+            : `Fetch failed: ${job.error}`,
+        );
       } else {
         void loadChapter();
       }
@@ -186,10 +286,64 @@ export function useReaderChapter({
     setPreferredVersion(nextVersion);
     onChapterResetRef.current();
     try {
-      const refreshed = await fetchRead(false, nextVersion);
+      const refreshed = await fetchRead(
+        false,
+        nextVersion,
+        activeLanguageRef.current,
+      );
       setData(refreshed);
     } catch (err) {
       onNotify(getErrorMessage(err, 'Failed to switch version'));
+    }
+  }
+
+  async function handleChangeLanguage(nextLang: string | null) {
+    const normalized = nextLang ? nextLang.trim() : null;
+    if (normalized) {
+      setToggleTargetLanguage(normalized);
+    }
+    if (normalized === activeLanguageRef.current) return;
+    setActiveLanguage(normalized);
+    activeLanguageRef.current = normalized;
+    setTranslateJob(null);
+    await loadChapter(preferredVersionRef.current, normalized);
+  }
+
+  async function handleToggleLanguage() {
+    if (activeLanguageRef.current) {
+      await handleChangeLanguage(null);
+    } else {
+      await handleChangeLanguage(toggleTargetLanguage || 'en');
+    }
+  }
+
+  async function handleRetranslate(force = true) {
+    const lang = activeLanguageRef.current;
+    if (!lang || isTranslating) return;
+    setStartingTranslate(true);
+    try {
+      const job = isMerged
+        ? await api.translateMergedChapter(chapterId, lang, force)
+        : await api.translateChapter(chapterId, lang, force);
+      setTranslateJob(job);
+      onNotify(
+        force
+          ? 'Retranslating chapter in background...'
+          : 'Translating chapter in background...',
+      );
+    } catch (err) {
+      if (
+        err instanceof ApiError &&
+        err.status === 400 &&
+        /API key/i.test(err.message)
+      ) {
+        onNotify('Configure your LLM API key in AI Settings first');
+        onOpenAiSettings();
+      } else {
+        onNotify(getErrorMessage(err, 'Failed to start translation'));
+      }
+    } finally {
+      setStartingTranslate(false);
     }
   }
 
@@ -211,10 +365,11 @@ export function useReaderChapter({
   async function handleParaphrase(force: boolean) {
     if (!data?.content || isParaphrasing) return;
     setStartingParaphrase(true);
+    const lang = activeLanguageRef.current;
     try {
       const job = isMerged
-        ? await api.paraphraseMergedChapter(chapterId, force)
-        : await api.paraphraseChapter(chapterId, force);
+        ? await api.paraphraseMergedChapter(chapterId, force, lang)
+        : await api.paraphraseChapter(chapterId, force, lang);
       setParaphraseJob(job);
       onNotify(
         force
@@ -245,10 +400,16 @@ export function useReaderChapter({
     glossary,
     setGlossary,
     glossaryLang,
+    activeLanguage,
+    toggleTargetLanguage,
     activeVersion,
+    isTranslating,
     isParaphrasing,
     isRefetching,
     handleSwitchVersion,
+    handleChangeLanguage,
+    handleToggleLanguage,
+    handleRetranslate,
     handleRefetch,
     handleParaphrase,
   };

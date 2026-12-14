@@ -131,6 +131,7 @@ export function ReaderView({
     data: reader.data,
     glossary: reader.glossary,
     glossaryLang: reader.glossaryLang,
+    activeLanguage: reader.activeLanguage,
     activeVersion: reader.activeVersion,
     onDataChange: reader.setData,
     onGlossaryChange: reader.setGlossary,
@@ -155,6 +156,7 @@ export function ReaderView({
     isMerged,
     data: reader.data,
     activeVersion: reader.activeVersion,
+    activeLanguage: reader.activeLanguage,
     proseRef: term.proseRef,
     onRestoreVersion: reader.handleSwitchVersion,
     onSyncScrollUi: syncScrollIndicators,
@@ -163,6 +165,7 @@ export function ReaderView({
   const nextPrefetch = useNextChapterPrefetch({
     enabled: autoPrepareNext,
     isMerged,
+    language: reader.activeLanguage,
     currentChapterId: chapterId,
     nextChapterId: reader.data?.next_id,
     hasContent: Boolean(reader.data?.content),
@@ -414,13 +417,17 @@ export function ReaderView({
         progress={progress}
         toolbarOpen={toolbarOpen}
         data={reader.data}
+        activeLanguage={reader.activeLanguage}
+        toggleTargetLanguage={reader.toggleTargetLanguage}
         activeVersion={reader.activeVersion}
+        isTranslating={reader.isTranslating}
         isParaphrasing={reader.isParaphrasing}
         isRefetching={reader.isRefetching}
         glossaryCount={glossaryCount}
         onBackToNovel={onBackToNovel}
         onNavigateChapter={onNavigateChapter}
         onSwitchVersion={(v) => void reader.handleSwitchVersion(v)}
+        onToggleLanguage={() => void reader.handleToggleLanguage()}
         onParaphrase={(force) => void reader.handleParaphrase(force)}
         onOpenGlossary={() => {
           setToolbarOpen(false);
@@ -434,6 +441,8 @@ export function ReaderView({
         loading={reader.loading}
         error={reader.error}
         isRefetching={reader.isRefetching}
+        isTranslating={reader.isTranslating}
+        activeLanguage={reader.activeLanguage}
         activeVersion={reader.activeVersion}
         nextPrefetchStatus={nextPrefetch.status}
         fontFamily={fontFamily}
@@ -456,7 +465,9 @@ export function ReaderView({
         open={toolbarOpen}
         isMerged={isMerged}
         data={reader.data}
+        activeLanguage={reader.activeLanguage}
         activeVersion={reader.activeVersion}
+        isTranslating={reader.isTranslating}
         isParaphrasing={reader.isParaphrasing}
         isRefetching={reader.isRefetching}
         showHighlights={showHighlights}
@@ -474,6 +485,8 @@ export function ReaderView({
         onOpenContents={() => setContentsOpen(true)}
         onOpenAddToLibrary={() => setLibraryModalOpen(true)}
         onSwitchVersion={(v) => void reader.handleSwitchVersion(v)}
+        onChangeLanguage={(lang) => void reader.handleChangeLanguage(lang)}
+        onRetranslate={() => void reader.handleRetranslate(true)}
         onParaphrase={(force) => void reader.handleParaphrase(force)}
         onRefetch={() => void reader.handleRefetch()}
         onToggleHighlights={handleToggleHighlights}

@@ -17,6 +17,7 @@ interface UseTermPopoverOptions {
   data: ReadChapterResponse | null;
   glossary: GlossaryMap;
   glossaryLang: string;
+  activeLanguage: string | null;
   activeVersion: ChapterVersion;
   onDataChange: (next: ReadChapterResponse) => void;
   onGlossaryChange: (next: GlossaryMap) => void;
@@ -30,6 +31,7 @@ export function useTermPopover({
   data,
   glossary,
   glossaryLang,
+  activeLanguage,
   activeVersion,
   onDataChange,
   onGlossaryChange,
@@ -227,9 +229,9 @@ export function useTermPopover({
       window.getSelection()?.removeAllRanges();
       const refreshed = isMerged
         ? adaptMergedReadResponse(
-            await api.readMergedChapter(chapterId, activeVersion),
+            await api.readMergedChapter(chapterId, activeVersion, activeLanguage, false),
           )
-        : await api.readChapter(chapterId, false, activeVersion);
+        : await api.readChapter(chapterId, false, activeVersion, activeLanguage);
       onDataChange(refreshed);
       onNotify(`Replaced "${popover.rawTerm}" → "${nextValue}" across novel`);
     } catch (err) {
@@ -252,9 +254,9 @@ export function useTermPopover({
       onCloseDrawer();
       const refreshed = isMerged
         ? adaptMergedReadResponse(
-            await api.readMergedChapter(chapterId, activeVersion),
+            await api.readMergedChapter(chapterId, activeVersion, activeLanguage, false),
           )
-        : await api.readChapter(chapterId, false, activeVersion);
+        : await api.readChapter(chapterId, false, activeVersion, activeLanguage);
       onDataChange(refreshed);
       onNotify('Glossary saved and chapter refreshed');
     } catch (err) {
@@ -270,9 +272,9 @@ export function useTermPopover({
     try {
       const refreshed = isMerged
         ? adaptMergedReadResponse(
-            await api.readMergedChapter(chapterId, activeVersion),
+            await api.readMergedChapter(chapterId, activeVersion, activeLanguage, false),
           )
-        : await api.readChapter(chapterId, false, activeVersion);
+        : await api.readChapter(chapterId, false, activeVersion, activeLanguage);
       onDataChange(refreshed);
     } catch (err) {
       onNotify(getErrorMessage(err, 'Failed to refresh chapter'));

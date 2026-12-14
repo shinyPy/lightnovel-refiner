@@ -16,6 +16,7 @@ interface UseReadingProgressOptions {
   isMerged: boolean;
   data: ReadChapterResponse | null;
   activeVersion: ChapterVersion;
+  activeLanguage: string | null;
   proseRef: RefObject<HTMLDivElement | null>;
   onRestoreVersion: (version: ChapterVersion) => Promise<void>;
   onSyncScrollUi?: () => void;
@@ -144,6 +145,7 @@ export function useReadingProgress({
   isMerged,
   data,
   activeVersion,
+  activeLanguage,
   proseRef,
   onRestoreVersion,
   onSyncScrollUi,
@@ -159,6 +161,8 @@ export function useReadingProgress({
   dataRef.current = data;
   const activeVersionRef = useRef(activeVersion);
   activeVersionRef.current = activeVersion;
+  const activeLanguageRef = useRef(activeLanguage);
+  activeLanguageRef.current = activeLanguage;
   const onRestoreVersionRef = useRef(onRestoreVersion);
   onRestoreVersionRef.current = onRestoreVersion;
   const onSyncScrollUiRef = useRef(onSyncScrollUi);
@@ -175,6 +179,7 @@ export function useReadingProgress({
       chapter_serial: currentData.chapter.serial,
       chapter_title: currentData.chapter.title,
       version: activeVersionRef.current,
+      language: activeLanguageRef.current,
       block_index: anchor.blockIndex,
       block_offset_ratio: Number(anchor.blockOffsetRatio.toFixed(4)),
       scroll_percent: Number(anchor.scrollPercent.toFixed(4)),
@@ -187,6 +192,7 @@ export function useReadingProgress({
       p.chapter_id,
       p.is_merged ? '1' : '0',
       p.version,
+      p.language ?? '',
       p.block_index,
       Math.round(p.block_offset_ratio * 100),
       Math.round(p.scroll_percent * 1000),
@@ -204,6 +210,7 @@ export function useReadingProgress({
       chapter_serial: progress.chapter_serial,
       chapter_title: progress.chapter_title,
       version: progress.version,
+      language: progress.language ?? null,
       block_index: progress.block_index,
       block_offset_ratio: progress.block_offset_ratio,
       scroll_percent: progress.scroll_percent,

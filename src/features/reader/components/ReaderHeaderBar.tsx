@@ -2,24 +2,30 @@ import {
   ArrowLeft,
   ChevronLeft,
   ChevronRight,
+  Globe,
   Languages,
   Loader2,
   Sparkles,
 } from 'lucide-react';
 import type { ChapterVersion, ReadChapterResponse } from '@/types';
+import { getLanguageLabel, getLanguageShort } from '@/utils/languages';
 
 interface ReaderHeaderBarProps {
   visible: boolean;
   progress: number;
   toolbarOpen: boolean;
   data: ReadChapterResponse | null;
+  activeLanguage: string | null;
+  toggleTargetLanguage: string;
   activeVersion: ChapterVersion;
+  isTranslating: boolean;
   isParaphrasing: boolean;
   isRefetching: boolean;
   glossaryCount: number;
   onBackToNovel: (novelId: string) => void;
   onNavigateChapter: (chapterId: string) => void;
   onSwitchVersion: (version: ChapterVersion) => void;
+  onToggleLanguage: () => void;
   onParaphrase: (force: boolean) => void;
   onOpenGlossary: () => void;
   onToggleToolbar: () => void;
@@ -30,19 +36,26 @@ export function ReaderHeaderBar({
   progress,
   toolbarOpen,
   data,
+  activeLanguage,
+  toggleTargetLanguage,
   activeVersion,
+  isTranslating,
   isParaphrasing,
   isRefetching,
   glossaryCount,
   onBackToNovel,
   onNavigateChapter,
   onSwitchVersion,
+  onToggleLanguage,
   onParaphrase,
   onOpenGlossary,
   onToggleToolbar,
 }: ReaderHeaderBarProps) {
   const nextVersion: ChapterVersion =
     activeVersion === 'paraphrased' ? 'original' : 'paraphrased';
+  const isOnePassLocalized = Boolean(
+    activeLanguage && data?.is_localized && !data?.has_paraphrased,
+  );
 
   return (
     <div
@@ -105,6 +118,33 @@ export function ReaderHeaderBar({
             </div>
           )}
 
+          {data && (
+            <button
+              type="button"
+              className={`reader-pill-btn ${activeLanguage ? 'is-active' : ''}`}
+              disabled={isTranslating || isRefetching}
+              onClick={onToggleLanguage}
+              title={
+                activeLanguage
+                  ? `Viewing ${getLanguageLabel(activeLanguage)}${data.is_localized ? ' (AI Localized)' : ''} — click to switch to Original`
+                  : `Viewing Original — click to switch to ${getLanguageLabel(toggleTargetLanguage)}`
+              }
+            >
+              {isTranslating ? (
+                <Loader2 size={13} className="spin" />
+              ) : (
+                <Globe size={13} />
+              )}
+              <span>
+                {isTranslating
+                  ? 'Translating...'
+                  : isOnePassLocalized
+                    ? `${getLanguageShort(activeLanguage)} · AI`
+                    : getLanguageShort(activeLanguage)}
+              </span>
+            </button>
+          )}
+
           {data?.has_paraphrased ? (
             <button
               type="button"
@@ -123,9 +163,13 @@ export function ReaderHeaderBar({
             <button
               type="button"
               className="reader-pill-btn"
-              disabled={isParaphrasing || isRefetching}
+              disabled={isParaphrasing || isTranslating || isRefetching}
               onClick={() => onParaphrase(false)}
-              title="Paraphrase this chapter with AI"
+              title={
+                isOnePassLocalized
+                  ? 'Run an additional AI paraphrase pass on this translation'
+                  : 'Paraphrase this chapter with AI'
+              }
             >
               {isParaphrasing ? (
                 <Loader2 size={13} className="spin" />

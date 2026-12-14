@@ -6,6 +6,7 @@ import {
   ChevronRight,
   DownloadCloud,
   FolderPlus,
+  Globe,
   Languages,
   List,
   Loader2,
@@ -23,6 +24,7 @@ import type {
   ReaderWidth,
 } from '@/types';
 import { DEFAULT_FONT_SIZE, DEFAULT_LINE_HEIGHT } from '@/utils/storage';
+import { LANGUAGE_OPTIONS, getLanguageLabel } from '@/utils/languages';
 
 type ToolbarTab = 'read' | 'display' | 'settings' | 'more';
 
@@ -30,7 +32,9 @@ interface ReaderToolbarProps {
   open: boolean;
   isMerged?: boolean;
   data: ReadChapterResponse | null;
+  activeLanguage: string | null;
   activeVersion: ChapterVersion;
+  isTranslating: boolean;
   isParaphrasing: boolean;
   isRefetching: boolean;
   showHighlights: boolean;
@@ -48,6 +52,8 @@ interface ReaderToolbarProps {
   onOpenContents: () => void;
   onOpenAddToLibrary: () => void;
   onSwitchVersion: (version: ChapterVersion) => void;
+  onChangeLanguage: (language: string | null) => void;
+  onRetranslate: () => void;
   onParaphrase: (force: boolean) => void;
   onRefetch: () => void;
   onToggleHighlights: (enabled: boolean) => void;
@@ -93,7 +99,9 @@ export function ReaderToolbar({
   open,
   isMerged = false,
   data,
+  activeLanguage,
   activeVersion,
+  isTranslating,
   isParaphrasing,
   isRefetching,
   showHighlights,
@@ -111,6 +119,8 @@ export function ReaderToolbar({
   onOpenContents,
   onOpenAddToLibrary,
   onSwitchVersion,
+  onChangeLanguage,
+  onRetranslate,
   onParaphrase,
   onRefetch,
   onToggleHighlights,
@@ -527,6 +537,32 @@ export function ReaderToolbar({
           {activeTab === 'settings' && (
             <div className="reader-sheet-content">
               <div className="reader-sheet-section">
+                <div className="reader-sheet-label">Reading Language</div>
+                <select
+                  className="input"
+                  aria-label="Reading language"
+                  value={activeLanguage ?? ''}
+                  disabled={isTranslating}
+                  onChange={(e) => onChangeLanguage(e.target.value || null)}
+                >
+                  <option value="">
+                    Original{data?.novel.language ? ` (${getLanguageLabel(data.novel.language)})` : ''}
+                  </option>
+                  {LANGUAGE_OPTIONS.map((opt) => (
+                    <option key={opt.code} value={opt.code}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+                {activeLanguage && data?.translation_engine && (
+                  <div className="reader-sheet-hint muted">
+                    Translated via {data.translation_engine}
+                    {data.is_localized ? ' · 1-Pass AI Localized' : ' · Literal'}
+                  </div>
+                )}
+              </div>
+
+              <div className="reader-sheet-section">
                 <div className="reader-sheet-label">Chapter Version</div>
                 <div className="reader-seg-group" role="group" aria-label="Chapter version">
                   <button
@@ -534,7 +570,11 @@ export function ReaderToolbar({
                     className={`reader-seg-btn ${activeVersion === 'original' ? 'is-active' : ''}`}
                     onClick={() => onSwitchVersion('original')}
                   >
-                    Original
+                    {activeLanguage
+                      ? data?.is_localized
+                        ? 'AI Localized'
+                        : 'Literal'
+                      : 'Original'}
                   </button>
                   <button
                     type="button"
@@ -547,7 +587,9 @@ export function ReaderToolbar({
                     }
                     onClick={() => onSwitchVersion('paraphrased')}
                   >
-                    Paraphrased
+                    {activeLanguage && data?.is_localized
+                      ? 'Extra Polish'
+                      : 'Paraphrased'}
                   </button>
                 </div>
               </div>
@@ -571,7 +613,9 @@ export function ReaderToolbar({
                   </button>
                 </div>
                 <div className="reader-sheet-hint muted">
-                  Fetches &amp; paraphrases the next chapter while you read
+                  {activeLanguage
+                    ? `Fetches & translates the next chapter into ${getLanguageLabel(activeLanguage)} while you read`
+                    : 'Fetches & paraphrases the next chapter while you read'}
                 </div>
               </div>
 
@@ -595,10 +639,30 @@ export function ReaderToolbar({
 
           {activeTab === 'more' && (
             <div className="reader-sheet-content">
+              {activeLanguage && (
+                <button
+                  type="button"
+                  className="reader-sheet-full-btn is-primary"
+                  disabled={isTranslating || isRefetching}
+                  onClick={onRetranslate}
+                >
+                  {isTranslating ? (
+                    <Loader2 size={15} className="spin" />
+                  ) : (
+                    <Globe size={15} />
+                  )}
+                  <span>
+                    {isTranslating
+                      ? 'Translating...'
+                      : `Retranslate (${getLanguageLabel(activeLanguage)})`}
+                  </span>
+                </button>
+              )}
+
               <button
                 type="button"
-                className="reader-sheet-full-btn is-primary"
-                disabled={!data?.content || isParaphrasing || isRefetching}
+                className={`reader-sheet-full-btn ${activeLanguage ? '' : 'is-primary'}`}
+                disabled={!data?.content || isParaphrasing || isTranslating || isRefetching}
                 onClick={() => onParaphrase(Boolean(data?.has_paraphrased))}
               >
                 {isParaphrasing ? (
@@ -613,7 +677,9 @@ export function ReaderToolbar({
                     ? 'Paraphrasing...'
                     : data?.has_paraphrased
                       ? 'Regenerate Paraphrase'
-                      : 'Paraphrase Chapter'}
+                      : activeLanguage && data?.is_localized
+                        ? 'Run Extra Paraphrase Pass'
+                        : 'Paraphrase Chapter'}
                 </span>
               </button>
 

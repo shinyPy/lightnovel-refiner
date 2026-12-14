@@ -5,7 +5,9 @@ import {
   BookOpen,
   FolderPlus,
   GitMerge,
+  Globe,
   Languages,
+  Loader2,
   RefreshCw,
   Sparkles,
 } from 'lucide-react';
@@ -14,6 +16,7 @@ import { useAppOutletContext } from '@/components/Layout';
 import { GlossaryDrawer } from '@/features/glossary/components/GlossaryDrawer';
 import { AddToLibraryModal } from '@/features/libraries/components/AddToLibraryModal';
 import { AiSettingsModal } from '@/features/settings/components/AiSettingsModal';
+import { LANGUAGE_OPTIONS } from '@/utils/languages';
 import { NOVEL_CHAPTER_PAGE_SIZE, useNovelDetail } from '../hooks/useNovelDetail';
 import { ChapterListCard } from './ChapterListCard';
 import { MergedChapterListCard } from './MergedChapterListCard';
@@ -143,6 +146,44 @@ export function NovelView({
         </button>
 
         <div className="novel-action-group">
+          <div className="row" style={{ gap: 6 }}>
+            <Globe size={14} className="muted" aria-hidden="true" />
+            <select
+              className="input"
+              aria-label="Novel display language"
+              style={{ height: 32, padding: '0 8px', fontSize: 12.5, width: 'auto' }}
+              value={detail.displayLanguage ?? ''}
+              onChange={(e) =>
+                detail.handleChangeDisplayLanguage(e.target.value || null)
+              }
+            >
+              <option value="">Original</option>
+              {LANGUAGE_OPTIONS.map((opt) => (
+                <option key={opt.code} value={opt.code}>
+                  {opt.label}
+                  {detail.availableLanguages.includes(opt.code) ? ' ✓' : ''}
+                </option>
+              ))}
+            </select>
+            {detail.displayLanguage && (
+              <button
+                type="button"
+                className="btn btn-sm"
+                disabled={detail.isTranslatingNovel}
+                onClick={() => void detail.handleTranslateNovelInfo()}
+                title="Translate novel title and synopsis into the selected language"
+              >
+                {detail.isTranslatingNovel ? (
+                  <Loader2 size={13} className="spin" />
+                ) : (
+                  <Globe size={13} />
+                )}
+                <span className="hide-mobile">
+                  {detail.isTranslatingNovel ? 'Translating...' : 'Translate Info'}
+                </span>
+              </button>
+            )}
+          </div>
           <button
             type="button"
             className="btn btn-sm"
@@ -317,10 +358,13 @@ export function NovelView({
             formats={detail.formats}
             selectedFormat={detail.selectedFormat}
             useParaphrased={detail.useParaphrased}
+            exportLanguage={detail.exportLanguage}
+            availableLanguages={detail.availableLanguages}
             exportJob={detail.exportJob}
             artifacts={detail.artifacts}
             onFormatChange={detail.setSelectedFormat}
             onUseParaphrasedChange={detail.setUseParaphrased}
+            onExportLanguageChange={detail.setExportLanguage}
             onExport={() => void detail.handleExport()}
           />
         </aside>

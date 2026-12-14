@@ -4,6 +4,7 @@ import {
   ChevronLeft,
   ChevronRight,
   DownloadCloud,
+  Globe,
   Loader2,
   Sparkles,
 } from 'lucide-react';
@@ -14,6 +15,7 @@ import type {
   ReaderFont,
   ReaderWidth,
 } from '@/types';
+import { getLanguageLabel } from '@/utils/languages';
 import { formatBrackets } from '../utils/formatBrackets';
 import { formatMarkdownTraces } from '../utils/formatMarkdownTraces';
 
@@ -30,6 +32,8 @@ interface ReaderContentProps {
   loading: boolean;
   error: string | null;
   isRefetching: boolean;
+  isTranslating: boolean;
+  activeLanguage: string | null;
   activeVersion: ChapterVersion;
   nextPrefetchStatus: NextChapterPrefetchStatus;
   fontFamily: ReaderFont;
@@ -77,6 +81,8 @@ export function ReaderContent({
   loading,
   error,
   isRefetching,
+  isTranslating,
+  activeLanguage,
   activeVersion,
   nextPrefetchStatus,
   fontFamily,
@@ -101,7 +107,7 @@ export function ReaderContent({
   const renderedContent = useMemo(() => {
     if (!data?.content) return '';
     let html =
-      activeVersion === 'paraphrased'
+      activeVersion === 'paraphrased' || data.is_localized
         ? formatMarkdownTraces(data.content)
         : data.content;
     if (fixMissingBrackets || formatSystemPanels) {
@@ -161,6 +167,23 @@ export function ReaderContent({
                 {readingMinutes ? ` · ~${readingMinutes} min read` : ''}
               </span>
 
+              {activeLanguage && (
+                <span
+                  className={`reader-meta-pill ${data.is_localized ? 'is-active' : ''}`}
+                  title={
+                    data.translation_engine
+                      ? `Translated via ${data.translation_engine}`
+                      : undefined
+                  }
+                >
+                  <Globe size={11} />
+                  <span>
+                    {getLanguageLabel(activeLanguage)}
+                    {data.is_localized ? ' · AI Localized' : ''}
+                  </span>
+                </span>
+              )}
+
               {data.has_paraphrased && (
                 <button
                   type="button"
@@ -174,7 +197,13 @@ export function ReaderContent({
                 >
                   <Sparkles size={11} />
                   <span>
-                    {activeVersion === 'paraphrased' ? 'AI Paraphrased' : 'Original'}
+                    {activeVersion === 'paraphrased'
+                      ? 'AI Paraphrased'
+                      : activeLanguage
+                        ? data.is_localized
+                          ? 'AI Localized'
+                          : 'Literal'
+                        : 'Original'}
                   </span>
                 </button>
               )}
@@ -186,12 +215,14 @@ export function ReaderContent({
               <div className="row">
                 <Loader2 size={18} className="spin" />
                 <span>
-                  {isRefetching
-                    ? 'Refetching chapter from source...'
-                    : 'Fetching chapter from source...'}
+                  {isTranslating || activeLanguage
+                    ? `Translating chapter into ${getLanguageLabel(activeLanguage)}...`
+                    : isRefetching
+                      ? 'Refetching chapter from source...'
+                      : 'Fetching chapter from source...'}
                 </span>
               </div>
-              {!isRefetching && (
+              {!isRefetching && !activeLanguage && (
                 <button type="button" className="btn btn-sm" onClick={onRefetch}>
                   <DownloadCloud size={13} />
                   Force Refetch
@@ -243,14 +274,17 @@ export function ReaderContent({
               title={
                 nextPrefetchStatus === 'fetching'
                   ? 'Fetching next chapter in background...'
-                  : nextPrefetchStatus === 'paraphrasing'
-                    ? 'Paraphrasing next chapter in background...'
-                    : nextPrefetchStatus === 'ready'
-                      ? 'Next chapter is ready'
-                      : undefined
+                  : nextPrefetchStatus === 'translating'
+                    ? 'Translating next chapter in background...'
+                    : nextPrefetchStatus === 'paraphrasing'
+                      ? 'Paraphrasing next chapter in background...'
+                      : nextPrefetchStatus === 'ready'
+                        ? 'Next chapter is ready'
+                        : undefined
               }
             >
               {nextPrefetchStatus === 'fetching' ||
+              nextPrefetchStatus === 'translating' ||
               nextPrefetchStatus === 'paraphrasing' ? (
                 <Loader2 size={13} className="spin reader-next-status-icon" />
               ) : nextPrefetchStatus === 'ready' ? (

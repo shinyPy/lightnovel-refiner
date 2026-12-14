@@ -27,6 +27,8 @@ import type {
   ReadingProgressUpdate,
   SourceCookieStatus,
   SourceItem,
+  TranslationSettings,
+  TranslationSettingsUpdate,
   User,
   UserLibrary,
   WtrLabGlossaryLink,
@@ -120,19 +122,44 @@ export const api = {
     return request<Paginated<Novel>>(`/novels?${params.toString()}`);
   },
 
-  getNovel(novelId: string): Promise<Novel> {
-    return request<Novel>(`/novel/${encodeURIComponent(novelId)}`);
+  getNovel(novelId: string, language?: string | null): Promise<Novel> {
+    const params = new URLSearchParams();
+    if (language) params.set('language', language);
+    const qs = params.toString();
+    return request<Novel>(
+      `/novel/${encodeURIComponent(novelId)}${qs ? `?${qs}` : ''}`,
+    );
+  },
+
+  getNovelLanguages(novelId: string): Promise<string[]> {
+    return request<string[]>(
+      `/novel/${encodeURIComponent(novelId)}/languages`,
+    );
+  },
+
+  translateNovel(
+    novelId: string,
+    language: string,
+    force = false,
+  ): Promise<Job> {
+    const params = new URLSearchParams({ language, force: String(force) });
+    return request<Job>(
+      `/novel/${encodeURIComponent(novelId)}/translate?${params.toString()}`,
+      { method: 'POST' },
+    );
   },
 
   getNovelChapters(
     novelId: string,
     offset = 0,
     limit = 100,
+    language?: string | null,
   ): Promise<Paginated<Chapter>> {
     const params = new URLSearchParams({
       offset: String(offset),
       limit: String(limit),
     });
+    if (language) params.set('language', language);
     return request<Paginated<Chapter>>(
       `/novel/${encodeURIComponent(novelId)}/chapters?${params.toString()}`,
     );
@@ -143,11 +170,13 @@ export const api = {
     novelId: string,
     offset = 0,
     limit = 50,
+    language?: string | null,
   ): Promise<Paginated<MergedChapter>> {
     const params = new URLSearchParams({
       offset: String(offset),
       limit: String(limit),
     });
+    if (language) params.set('language', language);
     return request<Paginated<MergedChapter>>(
       `/novel/${encodeURIComponent(novelId)}/merged-chapters?${params.toString()}`,
     );
@@ -189,10 +218,15 @@ export const api = {
   readMergedChapter(
     mergedId: string,
     version?: ChapterVersion,
+    language?: string | null,
+    autoFetch = true,
   ): Promise<ReadMergedChapterResponse> {
-    const params = new URLSearchParams();
+    const params = new URLSearchParams({ auto_fetch: String(autoFetch) });
     if (version) {
       params.set('version', version);
+    }
+    if (language) {
+      params.set('language', language);
     }
     const qs = params.toString();
     return request<ReadMergedChapterResponse>(
@@ -200,8 +234,27 @@ export const api = {
     );
   },
 
-  paraphraseMergedChapter(mergedId: string, force = false): Promise<Job> {
+  translateMergedChapter(
+    mergedId: string,
+    language: string,
+    force = false,
+  ): Promise<Job> {
+    const params = new URLSearchParams({ language, force: String(force) });
+    return request<Job>(
+      `/chapter/merged/${encodeURIComponent(mergedId)}/translate?${params.toString()}`,
+      { method: 'POST' },
+    );
+  },
+
+  paraphraseMergedChapter(
+    mergedId: string,
+    force = false,
+    language?: string | null,
+  ): Promise<Job> {
     const params = new URLSearchParams({ force: String(force) });
+    if (language) {
+      params.set('language', language);
+    }
     return request<Job>(
       `/chapter/merged/${encodeURIComponent(mergedId)}/paraphrase?${params.toString()}`,
       { method: 'POST' },
@@ -211,8 +264,12 @@ export const api = {
   prepareMergedChapter(
     mergedId: string,
     paraphrase = true,
+    language?: string | null,
   ): Promise<PrepareChapterResponse> {
     const params = new URLSearchParams({ paraphrase: String(paraphrase) });
+    if (language) {
+      params.set('language', language);
+    }
     return request<PrepareChapterResponse>(
       `/chapter/merged/${encodeURIComponent(mergedId)}/prepare?${params.toString()}`,
       { method: 'POST' },
@@ -312,15 +369,19 @@ export const api = {
     );
   },
 
-  // Reader & Paraphrase
+  // Reader, Translation & Paraphrase
   readChapter(
     chapterId: string,
     autoFetch = true,
     version?: ChapterVersion,
+    language?: string | null,
   ): Promise<ReadChapterResponse> {
     const params = new URLSearchParams({ auto_fetch: String(autoFetch) });
     if (version) {
       params.set('version', version);
+    }
+    if (language) {
+      params.set('language', language);
     }
     return request<ReadChapterResponse>(
       `/chapter/${encodeURIComponent(chapterId)}/read?${params.toString()}`,
@@ -334,8 +395,27 @@ export const api = {
     );
   },
 
-  paraphraseChapter(chapterId: string, force = false): Promise<Job> {
+  translateChapter(
+    chapterId: string,
+    language: string,
+    force = false,
+  ): Promise<Job> {
+    const params = new URLSearchParams({ language, force: String(force) });
+    return request<Job>(
+      `/chapter/${encodeURIComponent(chapterId)}/translate?${params.toString()}`,
+      { method: 'POST' },
+    );
+  },
+
+  paraphraseChapter(
+    chapterId: string,
+    force = false,
+    language?: string | null,
+  ): Promise<Job> {
     const params = new URLSearchParams({ force: String(force) });
+    if (language) {
+      params.set('language', language);
+    }
     return request<Job>(
       `/chapter/${encodeURIComponent(chapterId)}/paraphrase?${params.toString()}`,
       { method: 'POST' },
@@ -345,8 +425,12 @@ export const api = {
   prepareChapter(
     chapterId: string,
     paraphrase = true,
+    language?: string | null,
   ): Promise<PrepareChapterResponse> {
     const params = new URLSearchParams({ paraphrase: String(paraphrase) });
+    if (language) {
+      params.set('language', language);
+    }
     return request<PrepareChapterResponse>(
       `/chapter/${encodeURIComponent(chapterId)}/prepare?${params.toString()}`,
       { method: 'POST' },
@@ -393,6 +477,45 @@ export const api = {
     );
   },
 
+  getTranslationSettings(): Promise<TranslationSettings> {
+    return request<TranslationSettings>('/settings/translation');
+  },
+
+  updateTranslationSettings(
+    body: TranslationSettingsUpdate,
+  ): Promise<TranslationSettings> {
+    return request<TranslationSettings>('/settings/translation', {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    });
+  },
+
+  getNovelTranslationSettings(novelId: string): Promise<TranslationSettings> {
+    return request<TranslationSettings>(
+      `/novel/${encodeURIComponent(novelId)}/translation-settings`,
+    );
+  },
+
+  updateNovelTranslationSettings(
+    novelId: string,
+    body: TranslationSettingsUpdate,
+  ): Promise<TranslationSettings> {
+    return request<TranslationSettings>(
+      `/novel/${encodeURIComponent(novelId)}/translation-settings`,
+      {
+        method: 'PUT',
+        body: JSON.stringify(body),
+      },
+    );
+  },
+
+  resetNovelTranslationSettings(novelId: string): Promise<TranslationSettings> {
+    return request<TranslationSettings>(
+      `/novel/${encodeURIComponent(novelId)}/translation-settings`,
+      { method: 'DELETE' },
+    );
+  },
+
   getSourceCookieStatus(domain = 'wtr-lab.com'): Promise<SourceCookieStatus> {
     const params = new URLSearchParams({ domain });
     return request<SourceCookieStatus>(`/settings/source-cookie?${params.toString()}`);
@@ -427,6 +550,7 @@ export const api = {
     novelId: string,
     formats: string[],
     useParaphrased = false,
+    language?: string | null,
   ): Promise<Job> {
     return request<Job>('/job/create/make-artifacts', {
       method: 'POST',
@@ -434,6 +558,7 @@ export const api = {
         novel_id: novelId,
         formats,
         use_paraphrased: useParaphrased,
+        ...(language ? { language } : {}),
       }),
     });
   },

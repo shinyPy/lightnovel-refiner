@@ -22,6 +22,22 @@ interface NovelHeaderProps {
   onOpenMergedChapter?: (mergedId: string) => void;
 }
 
+function formatSynopsisText(raw?: string | null): string {
+  const trimmed = raw?.trim() || '';
+  if (!trimmed) return '';
+  if (!/<[a-z][\s\S]*>/i.test(trimmed)) return trimmed;
+  const normalized = trimmed
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/p>\s*<p[^>]*>/gi, '\n\n')
+    .replace(/<\/?(?:p|div|li|h[1-6])[^>]*>/gi, '\n');
+  if (typeof document !== 'undefined') {
+    const el = document.createElement('div');
+    el.innerHTML = normalized;
+    return (el.textContent || '').replace(/\n{3,}/g, '\n\n').trim();
+  }
+  return normalized.replace(/<[^>]+>/g, '').replace(/\n{3,}/g, '\n\n').trim();
+}
+
 export function NovelHeader({
   novel,
   readingProgress,
@@ -32,7 +48,7 @@ export function NovelHeader({
 }: NovelHeaderProps) {
   const [synopsisExpanded, setSynopsisExpanded] = useState(false);
   const cover = novel.cover_available ? staticUrl(novel.cover_file) : null;
-  const synopsis = novel.synopsis?.trim() || '';
+  const synopsis = formatSynopsisText(novel.synopsis);
   const tags = (novel.tags || []).map((t) => t.trim()).filter(Boolean);
   const isLongSynopsis =
     synopsis.length > 200 || (synopsis.match(/\n/g)?.length ?? 0) >= 2;

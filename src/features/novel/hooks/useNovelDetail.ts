@@ -37,6 +37,11 @@ export function useNovelDetail({ novelId, onNotify }: UseNovelDetailOptions) {
   const [formats, setFormats] = useState<string[]>([]);
   const [selectedFormat, setSelectedFormat] = useState('epub');
   const [useParaphrased, setUseParaphrased] = useState(true);
+  const [displayLanguage, setDisplayLanguage] = useState<string | null>(null);
+  const [exportLanguage, setExportLanguage] = useState<string | null>(null);
+  const [availableLanguages, setAvailableLanguages] = useState<string[]>([]);
+  const [novelTranslateJob, setNovelTranslateJob] = useState<Job | null>(null);
+  const [startingNovelTranslate, setStartingNovelTranslate] = useState(false);
   const [exportJob, setExportJob] = useState<Job | null>(null);
   const [fetchFrom, setFetchFrom] = useState(1);
   const [fetchTo, setFetchTo] = useState(10);
@@ -64,15 +69,19 @@ export function useNovelDetail({ novelId, onNotify }: UseNovelDetailOptions) {
   const [copyingChapterId, setCopyingChapterId] = useState<string | null>(null);
   const [copiedChapterId, setCopiedChapterId] = useState<string | null>(null);
 
-  const glossaryLang = novel?.language || 'en';
+  const glossaryLang = displayLanguage || novel?.language || 'en';
+  const isTranslatingNovel = Boolean(
+    startingNovelTranslate || (novelTranslateJob && !novelTranslateJob.is_done),
+  );
 
   const loadMerged = useCallback(
-    async (nextMergedOffset = mergedOffset) => {
+    async (nextMergedOffset = mergedOffset, langOverride = displayLanguage) => {
       try {
         const res = await api.getNovelMergedChapters(
           novelId,
           nextMergedOffset,
           NOVEL_CHAPTER_PAGE_SIZE,
+          langOverride,
         );
         setMergedChapters(res.items);
         setMergedTotal(res.total);
@@ -83,25 +92,43 @@ export function useNovelDetail({ novelId, onNotify }: UseNovelDetailOptions) {
         // Non-fatal if backend is older or merged table empty
       }
     },
-    [novelId, mergedOffset],
+    [novelId, mergedOffset, displayLanguage],
   );
 
   const loadAll = useCallback(
-    async (nextOffset = offset) => {
+    async (nextOffset = offset, langOverride = displayLanguage) => {
       setLoading(true);
       setError(null);
       try {
-        const [n, ch, art, fmts, gl, merged, remoteProgress] = await Promise.all([
-          api.getNovel(novelId),
-          api.getNovelChapters(novelId, nextOffset, NOVEL_CHAPTER_PAGE_SIZE),
-          api.getNovelArtifacts(novelId),
-          api.getEnabledFormats(),
-          api.getNovelGlossaries(novelId),
-          api
-            .getNovelMergedChapters(novelId, mergedOffset, NOVEL_CHAPTER_PAGE_SIZE)
-            .catch(() => ({ total: 0, offset: 0, limit: NOVEL_CHAPTER_PAGE_SIZE, items: [] })),
-          api.getReadingProgress(novelId).catch(() => null),
-        ]);
+        const [n, ch, art, fmts, gl, merged, remoteProgress, langs] =
+          await Promise.all([
+            api.getNovel(novelId, langOverride),
+            api.getNovelChapters(
+              novelId,
+              nextOffset,
+              NOVEL_CHAPTER_PAGE_SIZE,
+              langOverride,
+            ),
+            api.getNovelArtifacts(novelId),
+            api.getEnabledFormats(),
+            api.getNovelGlossaries(novelId),
+            api
+              .getNovelMergedChapters(
+                novelId,
+                mergedOffset,
+                NOVEL_CHAPTER_PAGE_SIZE,
+                langOverride,
+              )
+              .catch(() => ({
+                total: 0,
+                offset: 0,
+                limit: NOVEL_CHAPTER_PAGE_SIZE,
+                items: [],
+              })),
+            api.getReadingProgress(novelId).catch(() => null),
+            api.getNovelLanguages(novelId).catch(() => []),
+          ]);
+        setAvailableLanguages(langs);
         const localProgress = getLocalReadingProgressByNovel(novelId);
         if (remoteProgress && localProgress) {
           setReadingProgress(
@@ -129,14 +156,14 @@ export function useNovelDetail({ novelId, onNotify }: UseNovelDetailOptions) {
         setSelectedFormat((prev) =>
           fmts.length > 0 && !fmts.includes(prev) ? fmts[0] : prev,
         );
-        setGlossary(resolveGlossaryForLanguage(gl, n.language));
+        setGlossary(resolveGlossaryForLanguage(gl, langOverride || n.language));
       } catch (err) {
         setError(getErrorMessage(err, 'Failed to load novel'));
       } finally {
         setLoading(false);
       }
     },
-    [novelId, offset, mergedOffset],
+    [novelId, offset, mergedOffset, displayLanguage],
   );
 
   useEffect(() => {
@@ -174,6 +201,40 @@ export function useNovelDetail({ novelId, onNotify }: UseNovelDetailOptions) {
     },
   });
 
+  useJobPoller({
+    job: novelTranslateJob,
+    onUpdate: setNovelTranslateJob,
+    onComplete: (updated) => {
+      setNovelTranslateJob(null);
+      if (updated.error) {
+        onNotify(`Novel translation failed: ${updated.error}`);
+      } else {
+        onNotify('Novel title & synopsis translated!');
+        void loadAll(offset);
+      }
+    },
+  });
+
+  function handleChangeDisplayLanguage(nextLang: string | null) {
+    setDisplayLanguage(nextLang);
+    setExportLanguage(nextLang);
+  }
+
+  async function handleTranslateNovelInfo(targetLang?: string | null) {
+    const lang = targetLang ?? displayLanguage;
+    if (!lang || isTranslatingNovel) return;
+    setStartingNovelTranslate(true);
+    try {
+      const job = await api.translateNovel(novelId, lang, true);
+      setNovelTranslateJob(job);
+      onNotify(`Translating novel title & synopsis into ${lang.toUpperCase()}...`);
+    } catch (err) {
+      onNotify(getErrorMessage(err, 'Failed to start novel translation'));
+    } finally {
+      setStartingNovelTranslate(false);
+    }
+  }
+
   async function handleFetchRange() {
     if (startingBatchFetch || (fetchChaptersJob && !fetchChaptersJob.is_done)) return;
     const range = clampChapterRange(fetchFrom, fetchTo);
@@ -203,10 +264,11 @@ export function useNovelDetail({ novelId, onNotify }: UseNovelDetailOptions) {
         novelId,
         [selectedFormat],
         useParaphrased,
+        exportLanguage,
       );
       setExportJob(job);
       onNotify(
-        `Building ${selectedFormat.toUpperCase()} (${useParaphrased ? 'preferring paraphrased chapters + ' : ''}glossary terms)...`,
+        `Building ${selectedFormat.toUpperCase()}${exportLanguage ? ` (${exportLanguage.toUpperCase()})` : ''} (${useParaphrased ? 'preferring paraphrased chapters + ' : ''}glossary terms)...`,
       );
     } catch (err) {
       onNotify(getErrorMessage(err, 'Failed to start export'));
@@ -368,6 +430,11 @@ export function useNovelDetail({ novelId, onNotify }: UseNovelDetailOptions) {
     setSelectedFormat,
     useParaphrased,
     setUseParaphrased,
+    displayLanguage,
+    exportLanguage,
+    setExportLanguage,
+    availableLanguages,
+    isTranslatingNovel,
     exportJob,
     fetchFrom,
     setFetchFrom,
@@ -384,6 +451,8 @@ export function useNovelDetail({ novelId, onNotify }: UseNovelDetailOptions) {
     error,
     loadAll,
     handleFetchRange,
+    handleChangeDisplayLanguage,
+    handleTranslateNovelInfo,
     handleExport,
     handleSaveGlossary,
     handlePreviewMerge,

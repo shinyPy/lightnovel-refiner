@@ -1,1 +1,1 @@
-export type SettingsTab = 'ai' | 'source';
+export type SettingsTab = 'ai' | 'translation' | 'source';

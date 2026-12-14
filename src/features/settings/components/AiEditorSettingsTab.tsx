@@ -187,6 +187,7 @@ export function AiEditorSettingsTab({
 
   const selectedModelInfo = modelInfoMap.get(model.trim());
   const isAgBridge = provider === 'ag-local-bridge';
+  const isOpenClaw = provider === 'openclaw';
   const activeAgFamily = isAgBridge
     ? AG_BRIDGE_FAMILIES.find((fam) =>
         fam.variants.some((v) => v.modelId === model.trim()),
@@ -215,10 +216,16 @@ export function AiEditorSettingsTab({
       );
     }
     if (keyInfo?.has_key) {
+      const label =
+        keyInfo.source === 'saved'
+          ? `Saved (${keyInfo.masked})`
+          : keyInfo.source === 'local'
+            ? 'Local OpenClaw config'
+            : 'Server env var';
       return (
         <span className="ai-status-badge ai-status-success">
           <CheckCircle2 size={12} />
-          {keyInfo.source === 'saved' ? `Saved (${keyInfo.masked})` : 'Server env var'}
+          {label}
         </span>
       );
     }
@@ -403,6 +410,13 @@ export function AiEditorSettingsTab({
                 })}
               </div>
             )
+          )}
+          {isOpenClaw && (
+            <span className="ai-helper">
+              Routes via your running local OpenClaw Gateway (<code>127.0.0.1:18789</code>) using{' '}
+              <code>x-openclaw-model</code> and isolated incognito sessions. Loopback tokens are
+              auto-detected from <code>~/.openclaw/openclaw.json</code>.
+            </span>
           )}
           {provider === 'gemini' && selectedModelInfo?.tier === 'paid' && (
             <div className="ai-warning-inline" role="alert">
