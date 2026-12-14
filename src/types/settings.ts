@@ -1,3 +1,9 @@
+export interface ModelPresetInfo {
+  id: string;
+  tier: 'free' | 'paid' | 'local' | string;
+  description: string;
+}
+
 export interface ProviderPreset {
   id: string;
   name: string;
@@ -5,6 +11,7 @@ export interface ProviderPreset {
   default_base_url: string;
   default_model: string;
   models: string[];
+  model_info?: ModelPresetInfo[];
   requires_api_key: boolean;
 }
 

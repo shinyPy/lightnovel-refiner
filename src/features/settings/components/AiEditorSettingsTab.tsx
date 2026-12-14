@@ -17,7 +17,12 @@ import {
   Undo2,
 } from 'lucide-react';
 import { ErrorBanner } from '@/components/ui/ErrorBanner';
-import type { ConfiguredKeyInfo, ParaphraseSettings, ProviderPreset } from '@/types';
+import type {
+  ConfiguredKeyInfo,
+  ModelPresetInfo,
+  ParaphraseSettings,
+  ProviderPreset,
+} from '@/types';
 
 interface AiEditorSettingsTabProps {
   settings: ParaphraseSettings | null;
@@ -53,7 +58,78 @@ const CHUNK_SIZE_PRESETS = [
   { label: '6k', value: 6000 },
   { label: '10k', value: 10000 },
   { label: '16k', value: 16000 },
+  { label: '24k', value: 24000 },
+  { label: '32k', value: 32000 },
 ];
+
+const AG_BRIDGE_FAMILIES = [
+  {
+    id: 'hydrogen',
+    label: 'Gemini 4 Hydrogen',
+    variants: [
+      { label: 'Low', modelId: 'antigravity-gemini-4-hydrogen-low' },
+      { label: 'Medium', modelId: 'antigravity-gemini-4-hydrogen-medium' },
+      { label: 'High', modelId: 'antigravity-gemini-4-hydrogen-high' },
+    ],
+  },
+  {
+    id: 'carbon',
+    label: 'Gemini 4 Carbon',
+    variants: [
+      { label: 'Low', modelId: 'antigravity-gemini-4-carbon-low' },
+      { label: 'Medium', modelId: 'antigravity-gemini-4-carbon-medium' },
+      { label: 'High', modelId: 'antigravity-gemini-4-carbon-high' },
+    ],
+  },
+  {
+    id: 'neon',
+    label: 'Gemini 4 Neon',
+    variants: [
+      { label: 'Low', modelId: 'antigravity-gemini-4-neon-low' },
+      { label: 'Medium', modelId: 'antigravity-gemini-4-neon-medium' },
+      { label: 'High', modelId: 'antigravity-gemini-4-neon-high' },
+    ],
+  },
+  {
+    id: 'sonnet-5-5',
+    label: 'Claude Sonnet 5.5',
+    variants: [
+      { label: 'Low', modelId: 'antigravity-claude-sonnet-5-5-low' },
+      { label: 'Medium', modelId: 'antigravity-claude-sonnet-5-5-medium' },
+      { label: 'High', modelId: 'antigravity-claude-sonnet-5-5-high' },
+    ],
+  },
+  {
+    id: 'opus-5-5',
+    label: 'Claude Opus 5.5',
+    variants: [
+      { label: 'Low', modelId: 'antigravity-claude-opus-5-5-low' },
+      { label: 'Medium', modelId: 'antigravity-claude-opus-5-5-medium' },
+      { label: 'High', modelId: 'antigravity-claude-opus-5-5-high' },
+    ],
+  },
+  {
+    id: 'orchestrator',
+    label: 'Orchestrator',
+    variants: [
+      { label: 'Default', modelId: 'antigravity-gemini-pro-orchestrator' },
+      { label: 'Neon', modelId: 'antigravity-gemini-pro-orchestrator-neon' },
+      { label: 'Argon', modelId: 'antigravity-gemini-pro-orchestrator-argon' },
+      { label: 'G1 Pro', modelId: 'antigravity-gemini-pro-orchestrator-g1-pro' },
+    ],
+  },
+] as const;
+
+const HIDE_PAID_MODELS_KEY = 'lncrawl.ai.hidePaidModels';
+
+function readHidePaidModels(): boolean {
+  try {
+    const raw = window.localStorage.getItem(HIDE_PAID_MODELS_KEY);
+    return raw === null ? true : raw === 'true';
+  } catch {
+    return true;
+  }
+}
 
 export function AiEditorSettingsTab({
   settings,
@@ -80,10 +156,47 @@ export function AiEditorSettingsTab({
   const [showApiKey, setShowApiKey] = useState(false);
   const [baseUrlOpen, setBaseUrlOpen] = useState(false);
   const [promptExpanded, setPromptExpanded] = useState(false);
+  const [hidePaidModels, setHidePaidModels] = useState<boolean>(readHidePaidModels);
 
   useEffect(() => {
     setShowApiKey(false);
   }, [provider]);
+
+  function handleToggleHidePaid(next: boolean) {
+    setHidePaidModels(next);
+    try {
+      window.localStorage.setItem(HIDE_PAID_MODELS_KEY, String(next));
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  const modelInfoMap = new Map<string, ModelPresetInfo>(
+    (currentPreset?.model_info ?? []).map((item) => [item.id, item]),
+  );
+  const hasFreeModels = (currentPreset?.model_info ?? []).some((m) => m.tier === 'free');
+  const hasPaidModels = (currentPreset?.model_info ?? []).some((m) => m.tier === 'paid');
+  const hasMixedTiers = hasFreeModels && hasPaidModels;
+
+  const visibleModels = (currentPreset?.models ?? []).filter((m) => {
+    if (!hasMixedTiers || !hidePaidModels) return true;
+    const info = modelInfoMap.get(m);
+    if (!info || info.tier !== 'paid') return true;
+    return model.trim() === m;
+  });
+
+  const selectedModelInfo = modelInfoMap.get(model.trim());
+  const isAgBridge = provider === 'ag-local-bridge';
+  const activeAgFamily = isAgBridge
+    ? AG_BRIDGE_FAMILIES.find((fam) =>
+        fam.variants.some((v) => v.modelId === model.trim()),
+      ) ?? AG_BRIDGE_FAMILIES[0]
+    : null;
+  const activeAgVariant = activeAgFamily?.variants.find(
+    (v) => v.modelId === model.trim(),
+  );
+  const isGemini4Model =
+    provider === 'gemini' && model.trim().toLowerCase().startsWith('gemini-4-');
 
   const defaultBaseUrl = currentPreset?.default_base_url || '';
   const isCustomBaseUrl = Boolean(baseUrl.trim() && baseUrl.trim() !== defaultBaseUrl);
@@ -174,15 +287,27 @@ export function AiEditorSettingsTab({
             <label className="ai-label" htmlFor="ai-model-input">
               Model
             </label>
-            {currentPreset?.default_model && model !== currentPreset.default_model && (
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm ai-inline-btn"
-                onClick={() => onModelChange(currentPreset.default_model)}
-              >
-                Use default
-              </button>
-            )}
+            <div className="ai-label-actions">
+              {hasMixedTiers && (
+                <label className="ai-toggle-inline">
+                  <input
+                    type="checkbox"
+                    checked={hidePaidModels}
+                    onChange={(e) => handleToggleHidePaid(e.target.checked)}
+                  />
+                  <span>Hide paid models</span>
+                </label>
+              )}
+              {currentPreset?.default_model && model !== currentPreset.default_model && (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm ai-inline-btn"
+                  onClick={() => onModelChange(currentPreset.default_model)}
+                >
+                  Use default
+                </button>
+              )}
+            </div>
           </div>
           <input
             id="ai-model-input"
@@ -191,25 +316,115 @@ export function AiEditorSettingsTab({
             onChange={(e) => onModelChange(e.target.value)}
             placeholder={currentPreset?.default_model || 'Enter model name'}
           />
-          {currentPreset && currentPreset.models.length > 0 && (
-            <div className="ai-chip-row" role="group" aria-label="Model presets">
-              {currentPreset.models.map((m) => {
-                const isSelected = model === m;
-                const isDefault = m === currentPreset.default_model;
-                return (
-                  <button
-                    key={m}
-                    type="button"
-                    aria-pressed={isSelected}
-                    className={`ai-chip${isSelected ? ' active' : ''}`}
-                    onClick={() => onModelChange(m)}
-                  >
-                    <span>{m}</span>
-                    {isDefault && <span className="ai-chip-tag">default</span>}
-                  </button>
-                );
-              })}
+          {isAgBridge ? (
+            <div className="ai-subpicker">
+              <div className="ai-subpicker-group">
+                <span className="ai-subpicker-label">Model Family</span>
+                <div className="ai-chip-row" role="group" aria-label="Model family">
+                  {AG_BRIDGE_FAMILIES.map((fam) => {
+                    const isFamilyActive = activeAgFamily?.id === fam.id;
+                    return (
+                      <button
+                        key={fam.id}
+                        type="button"
+                        aria-pressed={isFamilyActive}
+                        className={`ai-chip${isFamilyActive ? ' active' : ''}`}
+                        onClick={() => {
+                          const preferredLabel = activeAgVariant?.label ?? 'Medium';
+                          const match =
+                            fam.variants.find((v) => v.label === preferredLabel) ??
+                            fam.variants.find((v) => v.label === 'Medium') ??
+                            fam.variants[0];
+                          onModelChange(match.modelId);
+                        }}
+                      >
+                        {fam.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              {activeAgFamily && (
+                <div className="ai-subpicker-group">
+                  <span className="ai-subpicker-label">
+                    {activeAgFamily.id === 'orchestrator' ? 'Variant' : 'Thinking Effort'}
+                  </span>
+                  <div className="ai-chip-row" role="group" aria-label="Model variant">
+                    {activeAgFamily.variants.map((v) => {
+                      const isSelected = model.trim() === v.modelId;
+                      const isDefault = v.modelId === currentPreset?.default_model;
+                      return (
+                        <button
+                          key={v.modelId}
+                          type="button"
+                          aria-pressed={isSelected}
+                          className={`ai-chip${isSelected ? ' active' : ''}`}
+                          onClick={() => onModelChange(v.modelId)}
+                        >
+                          <span>{v.label}</span>
+                          {isDefault && <span className="ai-chip-tag">default</span>}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+              <span className="ai-helper">
+                Uses your running local Antigravity bridge (<code>127.0.0.1:11435</code>). Every
+                request includes a built-in ~9,100–9,900 input-token agent prompt.
+              </span>
             </div>
+          ) : (
+            visibleModels.length > 0 && (
+              <div className="ai-chip-row" role="group" aria-label="Model presets">
+                {visibleModels.map((m) => {
+                  const isSelected = model === m;
+                  const isDefault = m === currentPreset?.default_model;
+                  const info = modelInfoMap.get(m);
+                  return (
+                    <button
+                      key={m}
+                      type="button"
+                      aria-pressed={isSelected}
+                      className={`ai-chip${isSelected ? ' active' : ''}`}
+                      title={info?.description || undefined}
+                      onClick={() => onModelChange(m)}
+                    >
+                      <span>{m}</span>
+                      {info?.tier === 'free' && (
+                        <span className="ai-chip-tag ai-chip-tag-free">free</span>
+                      )}
+                      {info?.tier === 'paid' && (
+                        <span className="ai-chip-tag ai-chip-tag-paid">paid</span>
+                      )}
+                      {isDefault && <span className="ai-chip-tag">default</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            )
+          )}
+          {provider === 'gemini' && selectedModelInfo?.tier === 'paid' && (
+            <div className="ai-warning-inline" role="alert">
+              <AlertTriangle size={14} style={{ flexShrink: 0, marginTop: 1 }} />
+              <span>
+                <strong>{selectedModelInfo.id}</strong> requires a paid Gemini API billing tier and
+                is not available on the Free Tier.
+              </span>
+            </div>
+          )}
+          {provider === 'gemini' && selectedModelInfo?.tier === 'free' && (
+            <span className="ai-helper">
+              {selectedModelInfo.description}.{' '}
+              <a
+                href="https://aistudio.google.com/rate-limit"
+                target="_blank"
+                rel="noreferrer"
+                className="ai-helper-link"
+              >
+                View Free Tier limits in AI Studio
+              </a>
+            </span>
           )}
         </div>
       </section>
@@ -350,12 +565,14 @@ export function AiEditorSettingsTab({
         </div>
 
         <div className="ai-two-col">
-          <div className="ai-field">
+          <div className="ai-field" style={isAgBridge ? { opacity: 0.6 } : undefined}>
             <div className="ai-label-row">
               <label className="ai-label" htmlFor="ai-temp-range">
                 Temperature
               </label>
-              <span className="ai-value-pill">{temperature.toFixed(2)}</span>
+              <span className="ai-value-pill">
+                {isAgBridge ? 'Ignored' : temperature.toFixed(2)}
+              </span>
             </div>
             <div className="ai-chip-row" role="group" aria-label="Temperature presets">
               {TEMPERATURE_PRESETS.map((preset) => {
@@ -364,6 +581,7 @@ export function AiEditorSettingsTab({
                   <button
                     key={preset.label}
                     type="button"
+                    disabled={isAgBridge}
                     aria-pressed={isSelected}
                     className={`ai-chip${isSelected ? ' active' : ''}`}
                     onClick={() => onTemperatureChange(preset.value)}
@@ -377,6 +595,7 @@ export function AiEditorSettingsTab({
               id="ai-temp-range"
               className="ai-range"
               type="range"
+              disabled={isAgBridge}
               min={0}
               max={1.5}
               step={0.05}
@@ -388,6 +607,17 @@ export function AiEditorSettingsTab({
               <span>Balanced</span>
               <span>Expressive (1.5)</span>
             </div>
+            {isAgBridge && (
+              <span className="ai-helper">
+                AG Local Bridge ignores temperature; adjust creativity and reasoning via Thinking
+                Effort (Low / Medium / High) above.
+              </span>
+            )}
+            {isGemini4Model && (
+              <span className="ai-helper">
+                Gemini 4 manages sampling automatically and ignores custom temperature values.
+              </span>
+            )}
           </div>
 
           <div className="ai-field">
@@ -419,14 +649,30 @@ export function AiEditorSettingsTab({
               type="number"
               inputMode="numeric"
               min={1500}
-              max={24000}
+              max={48000}
               step={500}
               value={maxChunkChars}
               onChange={(e) => onMaxChunkCharsChange(Number(e.target.value) || 6000)}
             />
-            <span className="ai-helper">
-              Smaller chunks process faster; larger chunks preserve more context.
-            </span>
+            {isAgBridge && maxChunkChars < 16000 ? (
+              <div className="ai-info-inline">
+                <span>
+                  AG Local Bridge adds ~9,100–9,900 base input tokens per chunk. Larger chunks
+                  reduce repeated prompt overhead.
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm ai-inline-btn"
+                  onClick={() => onMaxChunkCharsChange(24000)}
+                >
+                  Use 24k
+                </button>
+              </div>
+            ) : (
+              <span className="ai-helper">
+                Smaller chunks process faster; larger chunks preserve more context.
+              </span>
+            )}
           </div>
         </div>
       </section>
