@@ -8,6 +8,7 @@ import {
   ChevronUp,
   Copy,
   Download,
+  Globe,
   Loader2,
   Sparkles,
 } from 'lucide-react';
@@ -293,7 +294,39 @@ export function ChapterListCard({
 
               <div className="chapter-row-meta">
                 <div className="chapter-row-badges">
-                  {ch.has_paraphrased && (
+                  {ch.has_translated_paraphrased ? (
+                    <span
+                      className="pill chapter-pill-accent"
+                      title={
+                        ch.translated_languages?.length
+                          ? `Translated & Paraphrased (${ch.translated_languages
+                              .map((l) => l.toUpperCase())
+                              .join(', ')})`
+                          : 'Translated & Paraphrased'
+                      }
+                    >
+                      <Sparkles size={11} />
+                      <span>
+                        Transphrased
+                        {ch.translated_languages?.length
+                          ? ` (${ch.translated_languages.map((l) => l.toUpperCase()).join(', ')})`
+                          : ''}
+                      </span>
+                    </span>
+                  ) : ch.translated_languages && ch.translated_languages.length > 0 ? (
+                    <span
+                      className="pill chapter-pill-accent"
+                      title={`Translated (${ch.translated_languages
+                        .map((l) => l.toUpperCase())
+                        .join(', ')})`}
+                    >
+                      <Globe size={11} />
+                      <span>
+                        Translated ({ch.translated_languages.map((l) => l.toUpperCase()).join(', ')})
+                      </span>
+                    </span>
+                  ) : null}
+                  {ch.has_paraphrased && !ch.has_translated_paraphrased && (
                     <span className="pill chapter-pill-accent">
                       <Sparkles size={11} />
                       <span>Paraphrased</span>
@@ -314,9 +347,15 @@ export function ChapterListCard({
                   className="btn btn-sm chapter-copy-btn"
                   disabled={!ch.is_available || copyingChapterId !== null}
                   title={
-                    ch.is_available
-                      ? 'Copy chapter as formatted RTF / rich text'
-                      : 'Download chapter first to copy'
+                    !ch.is_available
+                      ? 'Download chapter first to copy'
+                      : ch.has_translated_paraphrased
+                        ? 'Copy transphrased chapter as formatted RTF / rich text'
+                        : ch.translated_languages?.length
+                          ? 'Copy translated chapter as formatted RTF / rich text'
+                          : ch.has_paraphrased
+                            ? 'Copy paraphrased chapter as formatted RTF / rich text'
+                            : 'Copy chapter as formatted RTF / rich text'
                   }
                   onClick={(e) => {
                     e.stopPropagation();

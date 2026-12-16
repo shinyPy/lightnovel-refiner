@@ -724,6 +724,14 @@ select:focus-visible {
   padding: 0;
 }
 
+.reader-prose.glossary-disabled span[data-glossary-term],
+.reader-prose.glossary-disabled span[data-glossary-term]:hover {
+  background: transparent;
+  border-bottom: none;
+  padding: 0;
+  cursor: text;
+}
+
 /* System Panels & Inline Bracket Enhancements */
 .reader-prose .reader-system-panel {
   position: relative;

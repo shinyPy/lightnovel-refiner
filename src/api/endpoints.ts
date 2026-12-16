@@ -220,6 +220,7 @@ export const api = {
     version?: ChapterVersion,
     language?: string | null,
     autoFetch = true,
+    applyGlossary = true,
   ): Promise<ReadMergedChapterResponse> {
     const params = new URLSearchParams({ auto_fetch: String(autoFetch) });
     if (version) {
@@ -227,6 +228,9 @@ export const api = {
     }
     if (language) {
       params.set('language', language);
+    }
+    if (!applyGlossary) {
+      params.set('apply_glossary', 'false');
     }
     const qs = params.toString();
     return request<ReadMergedChapterResponse>(
@@ -375,6 +379,7 @@ export const api = {
     autoFetch = true,
     version?: ChapterVersion,
     language?: string | null,
+    applyGlossary = true,
   ): Promise<ReadChapterResponse> {
     const params = new URLSearchParams({ auto_fetch: String(autoFetch) });
     if (version) {
@@ -382,6 +387,9 @@ export const api = {
     }
     if (language) {
       params.set('language', language);
+    }
+    if (!applyGlossary) {
+      params.set('apply_glossary', 'false');
     }
     return request<ReadChapterResponse>(
       `/chapter/${encodeURIComponent(chapterId)}/read?${params.toString()}`,

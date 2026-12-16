@@ -356,21 +356,49 @@ export function useNovelDetail({ novelId, onNotify }: UseNovelDetailOptions) {
     }, 1800);
   }
 
+  function resolveCopyTarget(ch: Pick<Chapter, 'has_paraphrased' | 'translated_languages' | 'has_translated_paraphrased'>) {
+    const langs = ch.translated_languages ?? [];
+    const targetLang =
+      displayLanguage && langs.includes(displayLanguage)
+        ? displayLanguage
+        : langs.length > 0
+          ? langs[0]
+          : null;
+    const version: 'paraphrased' | 'original' = targetLang
+      ? ch.has_translated_paraphrased
+        ? 'paraphrased'
+        : 'original'
+      : ch.has_paraphrased
+        ? 'paraphrased'
+        : 'original';
+    return { targetLang, version };
+  }
+
+  function formatCopyVariant(
+    targetLang: string | null,
+    isParaphrased?: boolean,
+  ): string {
+    if (targetLang) {
+      const code = targetLang.toUpperCase();
+      return isParaphrased ? `transphrased ${code}, ` : `translated ${code}, `;
+    }
+    return isParaphrased ? 'paraphrased, ' : '';
+  }
+
   async function handleCopyChapter(ch: Chapter) {
     if (copyingChapterId) return;
     setCopyingChapterId(ch.id);
     try {
-      const version = ch.has_paraphrased ? 'paraphrased' : 'original';
-      const res = await api.readChapter(ch.id, false, version);
+      const { targetLang, version } = resolveCopyTarget(ch);
+      const res = await api.readChapter(ch.id, false, version, targetLang);
       if (!res.content) {
         onNotify('Chapter is not downloaded yet — fetch it first');
         return;
       }
       await copyChapterAsRichText(res.chapter.title, res.content);
       markCopied(ch.id);
-      onNotify(
-        `Copied "${res.chapter.title}" (${res.is_paraphrased ? 'paraphrased, ' : ''}RTF/rich text)`,
-      );
+      const variant = formatCopyVariant(res.language ?? targetLang, res.is_paraphrased);
+      onNotify(`Copied "${res.chapter.title}" (${variant}RTF/rich text)`);
     } catch (err) {
       onNotify(getErrorMessage(err, 'Failed to copy chapter'));
     } finally {
@@ -382,17 +410,16 @@ export function useNovelDetail({ novelId, onNotify }: UseNovelDetailOptions) {
     if (copyingChapterId) return;
     setCopyingChapterId(ch.id);
     try {
-      const version = ch.has_paraphrased ? 'paraphrased' : 'original';
-      const res = await api.readMergedChapter(ch.id, version);
+      const { targetLang, version } = resolveCopyTarget(ch);
+      const res = await api.readMergedChapter(ch.id, version, targetLang, false);
       if (!res.content) {
         onNotify('Merged chapter content is unavailable');
         return;
       }
       await copyChapterAsRichText(res.chapter.title, res.content);
       markCopied(ch.id);
-      onNotify(
-        `Copied "${res.chapter.title}" (${res.is_paraphrased ? 'paraphrased, ' : ''}RTF/rich text)`,
-      );
+      const variant = formatCopyVariant(res.language ?? targetLang, res.is_paraphrased);
+      onNotify(`Copied "${res.chapter.title}" (${variant}RTF/rich text)`);
     } catch (err) {
       onNotify(getErrorMessage(err, 'Failed to copy merged chapter'));
     } finally {

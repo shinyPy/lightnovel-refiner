@@ -12,6 +12,7 @@ const STORAGE_KEYS = {
   FONT_FAMILY: 'lncrawl_ui_font_family',
   LINE_HEIGHT: 'lncrawl_ui_line_height',
   SHOW_HIGHLIGHTS: 'lncrawl_ui_show_highlights',
+  GLOSSARY_ENABLED: 'lncrawl_ui_glossary_enabled',
   FIX_MISSING_BRACKETS: 'lncrawl_ui_fix_missing_brackets',
   FORMAT_SYSTEM_PANELS: 'lncrawl_ui_format_system_panels',
   AUTO_PREPARE_NEXT: 'lncrawl_ui_auto_prepare_next',
@@ -93,6 +94,17 @@ export function getStoredShowHighlights(fallback = true): boolean {
 
 export function setStoredShowHighlights(show: boolean): void {
   localStorage.setItem(STORAGE_KEYS.SHOW_HIGHLIGHTS, String(show));
+}
+
+export function getStoredGlossaryEnabled(fallback = true): boolean {
+  const saved = localStorage.getItem(STORAGE_KEYS.GLOSSARY_ENABLED);
+  if (saved === 'true') return true;
+  if (saved === 'false') return false;
+  return fallback;
+}
+
+export function setStoredGlossaryEnabled(enabled: boolean): void {
+  localStorage.setItem(STORAGE_KEYS.GLOSSARY_ENABLED, String(enabled));
 }
 
 export function getStoredFixMissingBrackets(fallback = true): boolean {

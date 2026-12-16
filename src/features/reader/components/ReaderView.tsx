@@ -13,6 +13,7 @@ import {
   getStoredFontFamily,
   getStoredFontSize,
   getStoredFormatSystemPanels,
+  getStoredGlossaryEnabled,
   getStoredLineHeight,
   getStoredReaderWidth,
   getStoredShowHighlights,
@@ -21,6 +22,7 @@ import {
   setStoredFontFamily,
   setStoredFontSize,
   setStoredFormatSystemPanels,
+  setStoredGlossaryEnabled,
   setStoredLineHeight,
   setStoredReaderWidth,
   setStoredShowHighlights,
@@ -74,6 +76,9 @@ export function ReaderView({
   const [showHighlights, setShowHighlights] = useState<boolean>(() =>
     getStoredShowHighlights(),
   );
+  const [glossaryEnabled, setGlossaryEnabled] = useState<boolean>(() =>
+    getStoredGlossaryEnabled(),
+  );
   const [fixMissingBrackets, setFixMissingBrackets] = useState<boolean>(() =>
     getStoredFixMissingBrackets(),
   );
@@ -108,6 +113,7 @@ export function ReaderView({
   const reader = useReaderChapter({
     chapterId,
     isMerged,
+    glossaryEnabled,
     onChapterReset: handleChapterReset,
     onOpenAiSettings: handleOpenNovelAiSettings,
     onNotify,
@@ -126,6 +132,7 @@ export function ReaderView({
   }, [reader.data?.novel?.id, reader.data?.novel?.title, setNovelAiOverride]);
 
   const term = useTermPopover({
+    enabled: glossaryEnabled,
     chapterId,
     isMerged,
     data: reader.data,
@@ -240,6 +247,11 @@ export function ReaderView({
   const handleToggleHighlights = useCallback((enabled: boolean) => {
     setShowHighlights(enabled);
     setStoredShowHighlights(enabled);
+  }, []);
+
+  const handleToggleGlossaryEnabled = useCallback((enabled: boolean) => {
+    setGlossaryEnabled(enabled);
+    setStoredGlossaryEnabled(enabled);
   }, []);
 
   const handleToggleFixMissingBrackets = useCallback((enabled: boolean) => {
@@ -450,6 +462,7 @@ export function ReaderView({
         lineHeight={lineHeight}
         readerWidth={readerWidth}
         showHighlights={showHighlights}
+        glossaryEnabled={glossaryEnabled}
         fixMissingBrackets={fixMissingBrackets}
         formatSystemPanels={formatSystemPanels}
         proseRef={term.proseRef}
@@ -471,6 +484,7 @@ export function ReaderView({
         isParaphrasing={reader.isParaphrasing}
         isRefetching={reader.isRefetching}
         showHighlights={showHighlights}
+        glossaryEnabled={glossaryEnabled}
         fixMissingBrackets={fixMissingBrackets}
         formatSystemPanels={formatSystemPanels}
         autoPrepareNext={autoPrepareNext}
@@ -490,6 +504,7 @@ export function ReaderView({
         onParaphrase={(force) => void reader.handleParaphrase(force)}
         onRefetch={() => void reader.handleRefetch()}
         onToggleHighlights={handleToggleHighlights}
+        onToggleGlossaryEnabled={handleToggleGlossaryEnabled}
         onToggleFixMissingBrackets={handleToggleFixMissingBrackets}
         onToggleFormatSystemPanels={handleToggleFormatSystemPanels}
         onToggleAutoPrepareNext={handleToggleAutoPrepareNext}

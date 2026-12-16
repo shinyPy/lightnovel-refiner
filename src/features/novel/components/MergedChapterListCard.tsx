@@ -10,6 +10,7 @@ import {
   Copy,
   Eye,
   GitMerge,
+  Globe,
   Loader2,
   Sparkles,
   Trash2,
@@ -118,7 +119,15 @@ export function MergedChapterListCard({
         type="button"
         className="btn btn-sm chapter-copy-btn"
         disabled={copyingChapterId !== null}
-        title="Copy merged chapter as formatted RTF / rich text"
+        title={
+          ch.has_translated_paraphrased
+            ? 'Copy transphrased merged chapter as formatted RTF / rich text'
+            : ch.translated_languages?.length
+              ? 'Copy translated merged chapter as formatted RTF / rich text'
+              : ch.has_paraphrased
+                ? 'Copy paraphrased merged chapter as formatted RTF / rich text'
+                : 'Copy merged chapter as formatted RTF / rich text'
+        }
         onClick={(e) => {
           e.stopPropagation();
           onCopyMergedChapter(ch);
@@ -139,7 +148,39 @@ export function MergedChapterListCard({
   function renderStatusBadges(ch: MergedChapter) {
     return (
       <div className="chapter-row-badges">
-        {ch.has_paraphrased && (
+        {ch.has_translated_paraphrased ? (
+          <span
+            className="pill chapter-pill-accent"
+            title={
+              ch.translated_languages?.length
+                ? `Translated & Paraphrased (${ch.translated_languages
+                    .map((l) => l.toUpperCase())
+                    .join(', ')})`
+                : 'Translated & Paraphrased'
+            }
+          >
+            <Sparkles size={11} />
+            <span>
+              Transphrased
+              {ch.translated_languages?.length
+                ? ` (${ch.translated_languages.map((l) => l.toUpperCase()).join(', ')})`
+                : ''}
+            </span>
+          </span>
+        ) : ch.translated_languages && ch.translated_languages.length > 0 ? (
+          <span
+            className="pill chapter-pill-accent"
+            title={`Translated (${ch.translated_languages
+              .map((l) => l.toUpperCase())
+              .join(', ')})`}
+          >
+            <Globe size={11} />
+            <span>
+              Translated ({ch.translated_languages.map((l) => l.toUpperCase()).join(', ')})
+            </span>
+          </span>
+        ) : null}
+        {ch.has_paraphrased && !ch.has_translated_paraphrased && (
           <span className="pill chapter-pill-accent">
             <Sparkles size={11} />
             <span>Paraphrased</span>

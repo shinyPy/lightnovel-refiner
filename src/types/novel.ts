@@ -27,6 +27,8 @@ export interface Chapter {
   is_done: boolean;
   is_available?: boolean;
   has_paraphrased?: boolean;
+  translated_languages?: string[];
+  has_translated_paraphrased?: boolean;
 }
 
 export interface ReadChapterResponse {
@@ -88,6 +90,8 @@ export interface MergedChapter {
   warnings: string[];
   is_available?: boolean;
   has_paraphrased?: boolean;
+  translated_languages?: string[];
+  has_translated_paraphrased?: boolean;
 }
 
 export interface MergeChaptersRequest {

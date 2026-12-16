@@ -12,6 +12,7 @@ import { getClampedPopoverPosition } from '../utils/popoverPosition';
 import { adaptMergedReadResponse } from './useReaderChapter';
 
 interface UseTermPopoverOptions {
+  enabled?: boolean;
   chapterId: string;
   isMerged?: boolean;
   data: ReadChapterResponse | null;
@@ -26,6 +27,7 @@ interface UseTermPopoverOptions {
 }
 
 export function useTermPopover({
+  enabled = true,
   chapterId,
   isMerged = false,
   data,
@@ -55,12 +57,21 @@ export function useTermPopover({
     setPopover(null);
   }, []);
 
+  useEffect(() => {
+    if (!enabled) {
+      setPopover(null);
+    }
+  }, [enabled]);
+
   /**
    * Handles clicks inside the prose area.
    * Returns `true` if the click was consumed by term interaction / popover dismissal / selection,
    * or `false` if it was a plain content tap (so the caller can toggle the reader toolbar).
    */
   function handleProseClick(e: MouseEvent<HTMLDivElement>): boolean {
+    if (!enabled) {
+      return false;
+    }
     // Ignore the trailing click event that fires right after a drag-selection mouseup
     if (justSelectedRef.current) {
       justSelectedRef.current = false;
@@ -118,6 +129,7 @@ export function useTermPopover({
   }
 
   const handleProseSelection = useCallback(() => {
+    if (!enabled) return;
     if (selectionTimerRef.current !== null) {
       window.clearTimeout(selectionTimerRef.current);
       selectionTimerRef.current = null;
@@ -182,10 +194,11 @@ export function useTermPopover({
     });
     setDraftTerm((prevDraft) => (glossary[selected] ? glossary[selected] : prevDraft && popover?.rawTerm === selected ? prevDraft : ''));
     setEditingCustomTerm(true);
-  }, [glossary, popover?.rawTerm]);
+  }, [enabled, glossary, popover?.rawTerm]);
 
   // Listen to document selectionchange so mobile long-press & selection handle dragging work reliably
   useEffect(() => {
+    if (!enabled) return;
     function onSelectionChange() {
       const activeEl = document.activeElement as HTMLElement | null;
       if (activeEl?.closest('.term-popover')) return;
@@ -210,7 +223,7 @@ export function useTermPopover({
         window.clearTimeout(selectionTimerRef.current);
       }
     };
-  }, [handleProseSelection]);
+  }, [enabled, handleProseSelection]);
 
   async function saveSingleTerm(valueOverride?: string) {
     if (!popover || !data) return;

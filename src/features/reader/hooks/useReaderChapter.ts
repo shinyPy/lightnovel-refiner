@@ -44,6 +44,7 @@ export function adaptMergedReadResponse(
 interface UseReaderChapterOptions {
   chapterId: string;
   isMerged?: boolean;
+  glossaryEnabled?: boolean;
   onChapterReset: () => void;
   onOpenAiSettings: () => void;
   onNotify: (msg: string) => void;
@@ -52,6 +53,7 @@ interface UseReaderChapterOptions {
 export function useReaderChapter({
   chapterId,
   isMerged = false,
+  glossaryEnabled = true,
   onChapterReset,
   onOpenAiSettings,
   onNotify,
@@ -85,6 +87,9 @@ export function useReaderChapter({
 
   const activeLanguageRef = useRef(activeLanguage);
   activeLanguageRef.current = activeLanguage;
+
+  const glossaryEnabledRef = useRef(glossaryEnabled);
+  glossaryEnabledRef.current = glossaryEnabled;
 
   // Sync default target language from translation settings when novel loads
   useEffect(() => {
@@ -130,13 +135,24 @@ export function useReaderChapter({
       autoFetch: boolean,
       version?: ChapterVersion,
       language?: string | null,
+      applyGlossaryOverride?: boolean,
     ): Promise<ReadChapterResponse> => {
       const lang = language === undefined ? activeLanguageRef.current : language;
+      const applyGlossary =
+        applyGlossaryOverride === undefined
+          ? glossaryEnabledRef.current
+          : applyGlossaryOverride;
       if (isMerged) {
-        const res = await api.readMergedChapter(chapterId, version, lang, autoFetch);
+        const res = await api.readMergedChapter(
+          chapterId,
+          version,
+          lang,
+          autoFetch,
+          applyGlossary,
+        );
         return adaptMergedReadResponse(res);
       }
-      return api.readChapter(chapterId, autoFetch, version, lang);
+      return api.readChapter(chapterId, autoFetch, version, lang, applyGlossary);
     },
     [chapterId, isMerged],
   );
@@ -190,6 +206,22 @@ export function useReaderChapter({
     setRefetchJob(null);
     void loadChapter(localVersion, localLang);
   }, [chapterId, isMerged, loadChapter]);
+
+  // Re-fetch current chapter immediately when glossary replacement is toggled on/off
+  const prevGlossaryEnabledRef = useRef(glossaryEnabled);
+  useEffect(() => {
+    if (prevGlossaryEnabledRef.current === glossaryEnabled) return;
+    prevGlossaryEnabledRef.current = glossaryEnabled;
+    let cancelled = false;
+    fetchRead(false, preferredVersionRef.current, activeLanguageRef.current, glossaryEnabled)
+      .then((refreshed) => {
+        if (!cancelled) setData(refreshed);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [glossaryEnabled, fetchRead]);
 
   // Poll active refetch background job
   useJobPoller({

@@ -41,6 +41,7 @@ interface ReaderContentProps {
   lineHeight: number;
   readerWidth: ReaderWidth;
   showHighlights: boolean;
+  glossaryEnabled: boolean;
   fixMissingBrackets: boolean;
   formatSystemPanels: boolean;
   proseRef: RefObject<HTMLDivElement | null>;
@@ -90,6 +91,7 @@ export function ReaderContent({
   lineHeight,
   readerWidth,
   showHighlights,
+  glossaryEnabled,
   fixMissingBrackets,
   formatSystemPanels,
   proseRef,
@@ -232,13 +234,19 @@ export function ReaderContent({
           ) : (
             <div
               ref={proseRef}
-              className={`reader-prose ${showHighlights ? '' : 'hide-highlights'}`}
+              className={`reader-prose${
+                !glossaryEnabled
+                  ? ' glossary-disabled'
+                  : showHighlights
+                    ? ''
+                    : ' hide-highlights'
+              }`}
               style={{
                 fontFamily: fontStack,
                 fontSize,
                 lineHeight,
               }}
-              onMouseUp={onProseSelection}
+              onMouseUp={glossaryEnabled ? onProseSelection : undefined}
               dangerouslySetInnerHTML={{ __html: renderedContent }}
             />
           )}

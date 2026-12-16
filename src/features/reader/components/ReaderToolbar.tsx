@@ -38,6 +38,7 @@ interface ReaderToolbarProps {
   isParaphrasing: boolean;
   isRefetching: boolean;
   showHighlights: boolean;
+  glossaryEnabled: boolean;
   fixMissingBrackets: boolean;
   formatSystemPanels: boolean;
   autoPrepareNext: boolean;
@@ -57,6 +58,7 @@ interface ReaderToolbarProps {
   onParaphrase: (force: boolean) => void;
   onRefetch: () => void;
   onToggleHighlights: (enabled: boolean) => void;
+  onToggleGlossaryEnabled: (enabled: boolean) => void;
   onToggleFixMissingBrackets: (enabled: boolean) => void;
   onToggleFormatSystemPanels: (enabled: boolean) => void;
   onToggleAutoPrepareNext: (enabled: boolean) => void;
@@ -105,6 +107,7 @@ export function ReaderToolbar({
   isParaphrasing,
   isRefetching,
   showHighlights,
+  glossaryEnabled,
   fixMissingBrackets,
   formatSystemPanels,
   autoPrepareNext,
@@ -124,6 +127,7 @@ export function ReaderToolbar({
   onParaphrase,
   onRefetch,
   onToggleHighlights,
+  onToggleGlossaryEnabled,
   onToggleFixMissingBrackets,
   onToggleFormatSystemPanels,
   onToggleAutoPrepareNext,
@@ -616,6 +620,31 @@ export function ReaderToolbar({
                   {activeLanguage
                     ? `Fetches & translates the next chapter into ${getLanguageLabel(activeLanguage)} while you read`
                     : 'Fetches & paraphrases the next chapter while you read'}
+                </div>
+              </div>
+
+              <div className="reader-sheet-section">
+                <div className="reader-sheet-label">Glossary Terms</div>
+                <div className="reader-seg-group" role="group" aria-label="Glossary terms interaction">
+                  <button
+                    type="button"
+                    className={`reader-seg-btn ${glossaryEnabled ? 'is-active' : ''}`}
+                    onClick={() => onToggleGlossaryEnabled(true)}
+                  >
+                    On
+                  </button>
+                  <button
+                    type="button"
+                    className={`reader-seg-btn ${!glossaryEnabled ? 'is-active' : ''}`}
+                    onClick={() => onToggleGlossaryEnabled(false)}
+                  >
+                    Off
+                  </button>
+                </div>
+                <div className="reader-sheet-hint muted">
+                  {glossaryEnabled
+                    ? 'Applies saved glossary replacements & tap-to-edit popups'
+                    : 'Disabled — restores original un-replaced terms'}
                 </div>
               </div>
 
